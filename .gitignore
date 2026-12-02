@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Build outputs & TypeScript caches
+dist/
+dist-ssr/
+*.tsbuildinfo
+.vite/
+
+# Local env & tool caches
+*.local
+.env
+.env.*
+.hallmark/
+
+# OS metadata
+.DS_Store
+Thumbs.db
