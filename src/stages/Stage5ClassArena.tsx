@@ -22,7 +22,16 @@ gsap.registerPlugin(useGSAP);
 type ArenaMode = 'pair_b' | 'pair_c' | 'min_4';
 
 export const Stage5ClassArena: React.FC = () => {
-  const { submissions, addSubmission, clearSubmissions } = useLabStore();
+  const {
+    submissions,
+    addSubmission,
+    clearSubmissions,
+    isRealtimeEnabled,
+    isAdmin,
+    controlState,
+    startArenaCountdown,
+    stopArenaCountdown
+  } = useLabStore();
   const doorScopeRef = useRef<HTMLDivElement>(null);
 
   const [mode, setMode] = useState<ArenaMode>('pair_b');
@@ -38,26 +47,43 @@ export const Stage5ClassArena: React.FC = () => {
   const [gateC, setGateC] = useState<Bit>(1);
   const gateOpen = GATE_SCENARIO.evalF({ A: gateA, B: gateB, C: gateC }) === 1;
 
-  // 3-minute countdown timer
-  const [secondsLeft, setSecondsLeft] = useState(180);
-  const [timerRunning, setTimerRunning] = useState(false);
+  // Local fallback timer (used when !isRealtimeEnabled)
+  const [localSecondsLeft, setLocalSecondsLeft] = useState(180);
+  const [localTimerRunning, setLocalTimerRunning] = useState(false);
+
+  // Realtime synced clock tick
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [studentName, setStudentName] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const table = useMemo(() => generateTruthTable(GATE_SCENARIO), []);
 
   useEffect(() => {
-    if (!timerRunning) return;
+    if (isRealtimeEnabled) {
+      const id = window.setInterval(() => setNowMs(Date.now()), 500);
+      return () => window.clearInterval(id);
+    }
+    if (!localTimerRunning) return;
     const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
+      setLocalSecondsLeft((prev) => {
         if (prev <= 1) {
-          setTimerRunning(false);
+          setLocalTimerRunning(false);
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [timerRunning]);
+  }, [isRealtimeEnabled, localTimerRunning]);
+
+  const secondsLeft = isRealtimeEnabled
+    ? controlState.arenaEndsAt
+      ? Math.max(0, Math.ceil((controlState.arenaEndsAt - nowMs) / 1000))
+      : 180
+    : localSecondsLeft;
+
+  const canSubmit = !isRealtimeEnabled || controlState.arenaOpen || isAdmin;
+  const canManageArena = !isRealtimeEnabled || isAdmin;
 
   useGSAP(
     () => {
@@ -146,7 +172,6 @@ export const Stage5ClassArena: React.FC = () => {
       return;
     }
 
-    // Mode min_4
     const report = evaluateTestSuite(GATE_SCENARIO, sorted);
     if (report.isMinimal) {
       setFeedback({
@@ -168,20 +193,25 @@ export const Stage5ClassArena: React.FC = () => {
     });
   };
 
-  const handleSaveScore = (e: React.FormEvent) => {
+  const handleSaveScore = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!studentName.trim()) return;
-    const elapsed = 180 - secondsLeft;
-    const challengeLabel =
-      mode === 'pair_b' ? 'Tìm cặp B' : mode === 'pair_c' ? 'Tìm cặp C' : 'Gộp 4 ca tối thiểu';
-    addSubmission({
-      studentName: studentName.trim(),
-      challengeTitle: challengeLabel,
-      elapsedSeconds: elapsed,
-      passed: feedback.kind === 'safe',
-      note: pickedIds.join(', ')
-    });
-    setStudentName('');
+    if (!studentName.trim() || !canSubmit) return;
+    setSubmitting(true);
+    try {
+      const elapsed = Math.max(0, 180 - secondsLeft);
+      const challengeLabel =
+        mode === 'pair_b' ? 'Tìm cặp B' : mode === 'pair_c' ? 'Tìm cặp C' : 'Gộp 4 ca tối thiểu';
+      await addSubmission({
+        studentName: studentName.trim(),
+        challengeTitle: challengeLabel,
+        elapsedSeconds: elapsed,
+        passed: feedback.kind === 'safe',
+        note: pickedIds.join(', ')
+      });
+      setStudentName('');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
@@ -202,25 +232,51 @@ export const Stage5ClassArena: React.FC = () => {
             >
               {mm}:{ss}
             </span>
-            <button
-              type="button"
-              className="btn btn-compact btn-primary"
-              onClick={() => setTimerRunning((prev) => !prev)}
-            >
-              {timerRunning ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
-              <span>{timerRunning ? 'Tạm dừng' : 'Bắt đầu 3:00'}</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-compact"
-              onClick={() => {
-                setTimerRunning(false);
-                setSecondsLeft(180);
-              }}
-            >
-              <ArrowCounterClockwise size={16} />
-              <span>Đặt lại</span>
-            </button>
+
+            {isRealtimeEnabled && (
+              <span className={`status-pill ${controlState.arenaOpen ? 'is-safe' : 'is-warn'}`}>
+                {controlState.arenaOpen ? 'Đang mở nộp bài' : 'Chờ mở đấu trường'}
+              </span>
+            )}
+
+            {canManageArena && (
+              <>
+                {isRealtimeEnabled ? (
+                  <button
+                    type="button"
+                    className={`btn btn-compact ${controlState.arenaOpen ? 'btn-danger' : 'btn-primary'}`}
+                    onClick={() =>
+                      void (controlState.arenaOpen ? stopArenaCountdown() : startArenaCountdown(180))
+                    }
+                  >
+                    {controlState.arenaOpen ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
+                    <span>{controlState.arenaOpen ? 'Đóng nộp bài' : 'Mở Đấu trường 3:00'}</span>
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-compact btn-primary"
+                      onClick={() => setLocalTimerRunning((prev) => !prev)}
+                    >
+                      {localTimerRunning ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
+                      <span>{localTimerRunning ? 'Tạm dừng' : 'Bắt đầu 3:00'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-compact"
+                      onClick={() => {
+                        setLocalTimerRunning(false);
+                        setLocalSecondsLeft(180);
+                      }}
+                    >
+                      <ArrowCounterClockwise size={16} />
+                      <span>Đặt lại</span>
+                    </button>
+                  </>
+                )}
+              </>
+            )}
           </div>
         </div>
 
@@ -257,13 +313,23 @@ export const Stage5ClassArena: React.FC = () => {
               <button type="button" className="btn btn-compact btn-primary" onClick={handleCheck}>
                 Kiểm tra đáp án
               </button>
-              <button
-                type="button"
-                className="btn btn-compact"
-                onClick={() => setPickedIds(mode === 'pair_b' ? ['D1', 'D3'] : mode === 'pair_c' ? ['D2', 'D3'] : ['D1', 'D2', 'D3', 'D5'])}
-              >
-                Mở đáp án chuẩn
-              </button>
+              {canManageArena && (
+                <button
+                  type="button"
+                  className="btn btn-compact"
+                  onClick={() =>
+                    setPickedIds(
+                      mode === 'pair_b'
+                        ? ['D1', 'D3']
+                        : mode === 'pair_c'
+                          ? ['D2', 'D3']
+                          : ['D1', 'D2', 'D3', 'D5']
+                    )
+                  }
+                >
+                  Mở đáp án chuẩn
+                </button>
+              )}
             </div>
           </div>
 
@@ -360,9 +426,7 @@ export const Stage5ClassArena: React.FC = () => {
               backgroundColor: 'var(--bg-elevated)'
             }}
           >
-            {/* Outer wall */}
             <rect x="20" y="18" width="340" height="142" rx="8" fill="var(--bg-muted)" stroke="var(--border-strong)" />
-            {/* Interior behind door */}
             <rect x="115" y="34" width="150" height="122" fill={gateOpen ? 'var(--signal-safe-bg)' : 'var(--bg-surface)'} />
             <text
               x="190"
@@ -374,14 +438,12 @@ export const Stage5ClassArena: React.FC = () => {
             >
               {gateOpen ? 'Lối vào mở' : 'Đang khóa'}
             </text>
-            {/* Sliding doors */}
             <g className="gate-leaf-left">
               <rect x="115" y="34" width="74" height="122" fill="var(--brand-primary)" stroke="var(--ink-on-brand)" />
             </g>
             <g className="gate-leaf-right">
               <rect x="191" y="34" width="74" height="122" fill="var(--brand-primary)" stroke="var(--ink-on-brand)" />
             </g>
-            {/* Frame header */}
             <rect x="105" y="22" width="170" height="14" rx="4" fill="var(--ink-primary)" />
           </svg>
 
@@ -413,31 +475,40 @@ export const Stage5ClassArena: React.FC = () => {
             <div className="panel-header" style={{ marginBottom: 'var(--space-2)' }}>
               <span className="panel-title" style={{ fontSize: '0.94rem' }}>
                 <Trophy size={18} weight="bold" />
-                <span>Ghi nhận bạn trả lời nhanh dưới lớp</span>
+                <span>
+                  {isRealtimeEnabled ? 'Bảng xếp hạng lớp học trực tiếp' : 'Ghi nhận bạn trả lời nhanh dưới lớp'}
+                </span>
               </span>
-              {submissions.length > 0 && (
-                <button type="button" className="btn btn-compact" onClick={clearSubmissions}>
+              {submissions.length > 0 && canManageArena && (
+                <button type="button" className="btn btn-compact" onClick={() => void clearSubmissions()}>
                   Xóa danh sách
                 </button>
               )}
             </div>
 
-            <form onSubmit={handleSaveScore} className="control-row" style={{ marginBottom: 'var(--space-2)' }}>
-              <input
-                type="text"
-                placeholder="Nhập tên sinh viên trả lời..."
-                value={studentName}
-                onChange={(e) => setStudentName(e.target.value)}
-                style={{ flex: '1 1 180px' }}
-              />
-              <button type="submit" className="btn btn-safe">
-                Lưu kết quả
-              </button>
-            </form>
+            {canSubmit ? (
+              <form onSubmit={(e) => void handleSaveScore(e)} className="control-row" style={{ marginBottom: 'var(--space-2)' }}>
+                <input
+                  type="text"
+                  maxLength={50}
+                  placeholder="Nhập tên của bạn để nộp đáp án..."
+                  value={studentName}
+                  onChange={(e) => setStudentName(e.target.value)}
+                  style={{ flex: '1 1 180px' }}
+                />
+                <button type="submit" className="btn btn-safe" disabled={submitting}>
+                  {submitting ? 'Đang gửi...' : isRealtimeEnabled ? 'Nộp lên màn chiếu' : 'Lưu kết quả'}
+                </button>
+              </form>
+            ) : (
+              <div className="callout is-warn" style={{ marginBottom: 'var(--space-2)' }}>
+                Đấu trường nộp bài đang tạm đóng. Chờ người điều phối bấm &ldquo;Mở Đấu trường 3:00&rdquo; để gửi đáp án của bạn!
+              </div>
+            )}
 
             {submissions.length === 0 ? (
               <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                Chưa có lượt ghi nhận nào. Khi mời bạn dưới lớp trả lời xong, nhập tên để lưu bảng xếp hạng phiên này.
+                Chưa có lượt nộp nào. Khi mời lớp trả lời xong, tên và đáp án sẽ hiện ngay tại đây.
               </p>
             ) : (
               <table className="truth-table">

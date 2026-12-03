@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "session": {
+      "control": {
+        ".read": true,
+        ".write": "auth != null"
+      },
+      "submissions": {
+        ".read": true,
+        ".write": "auth != null",
+        "$submissionId": {
+          ".write": "!data.exists() && root.child('session/control/arenaOpen').val() === true",
+          ".validate": "newData.hasChildren(['studentName', 'challengeTitle', 'elapsedSeconds', 'passed', 'note', 'createdAt']) && newData.child('studentName').isString() && newData.child('studentName').val().length >= 1 && newData.child('studentName').val().length <= 50 && newData.child('elapsedSeconds').isNumber() && newData.child('passed').isBoolean()"
+        }
+      }
+    }
+  }
+}

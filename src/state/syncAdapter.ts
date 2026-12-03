@@ -1,22 +1,41 @@
 import type { ArenaSubmission } from '../engine/types';
+import {
+  LOCAL_DEFAULT_CONTROL,
+  sanitizeControlState,
+  type PresentationControlState,
+  type StageId
+} from './controlLogic';
 
-export type StageId = 1 | 2 | 3 | 4 | 5 | 6;
+export type { StageId, PresentationControlState };
 
-/**
- * SyncAdapter decouples UI/store from transport so upgrading from Cách B (local)
- * to Cách A (realtime classroom sync via Firebase/Supabase) only swaps this adapter.
- */
+export type ConnectionStatus = 'local' | 'online' | 'reconnecting';
+
 export interface SyncAdapter {
+  readonly isRealtimeEnabled: boolean;
   getInitialStage(): StageId;
   setActiveStage(stage: StageId): void;
   subscribeStage(callback: (stage: StageId) => void): () => void;
-  getSubmissions(): ArenaSubmission[];
-  saveSubmissions(items: ArenaSubmission[]): void;
+
+  getInitialControl(): PresentationControlState;
+  subscribeControl(callback: (control: PresentationControlState) => void): () => void;
+  updateControl(next: PresentationControlState): Promise<void>;
+
+  getInitialSubmissions(): ArenaSubmission[];
+  subscribeSubmissions(callback: (items: ArenaSubmission[]) => void): () => void;
+  pushSubmission(item: ArenaSubmission): Promise<void>;
+  clearSubmissions(): Promise<void>;
+
+  subscribeAuth(callback: (isAdmin: boolean) => void): () => void;
+  signInAdmin(email: string, password: string): Promise<void>;
+  signOutAdmin(): Promise<void>;
+
+  subscribeConnection(callback: (status: ConnectionStatus) => void): () => void;
 }
 
 const SUBMISSIONS_KEY = 'mcdc_aeb_lab_arena_submissions_v1';
+const LOCAL_CONTROL_KEY = 'mcdc_aeb_lab_local_control_v1';
 
-function parseStageFromHash(): StageId {
+export function parseStageFromHash(): StageId {
   if (typeof window === 'undefined') return 1;
   const match = window.location.hash.match(/stage=([1-6])/);
   if (!match) return 1;
@@ -24,6 +43,10 @@ function parseStageFromHash(): StageId {
 }
 
 export class LocalSyncAdapter implements SyncAdapter {
+  readonly isRealtimeEnabled = false;
+  private controlListeners = new Set<(control: PresentationControlState) => void>();
+  private submissionListeners = new Set<(items: ArenaSubmission[]) => void>();
+
   getInitialStage(): StageId {
     return parseStageFromHash();
   }
@@ -43,7 +66,37 @@ export class LocalSyncAdapter implements SyncAdapter {
     return () => window.removeEventListener('hashchange', onHashChange);
   }
 
-  getSubmissions(): ArenaSubmission[] {
+  getInitialControl(): PresentationControlState {
+    if (typeof window === 'undefined') return LOCAL_DEFAULT_CONTROL;
+    try {
+      const raw = window.localStorage.getItem(LOCAL_CONTROL_KEY);
+      if (!raw) return LOCAL_DEFAULT_CONTROL;
+      return sanitizeControlState(JSON.parse(raw), LOCAL_DEFAULT_CONTROL);
+    } catch {
+      return LOCAL_DEFAULT_CONTROL;
+    }
+  }
+
+  subscribeControl(callback: (control: PresentationControlState) => void): () => void {
+    this.controlListeners.add(callback);
+    callback(this.getInitialControl());
+    return () => {
+      this.controlListeners.delete(callback);
+    };
+  }
+
+  async updateControl(next: PresentationControlState): Promise<void> {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(LOCAL_CONTROL_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+    this.controlListeners.forEach((cb) => cb(next));
+  }
+
+  getInitialSubmissions(): ArenaSubmission[] {
     if (typeof window === 'undefined') return [];
     try {
       const raw = window.localStorage.getItem(SUBMISSIONS_KEY);
@@ -55,14 +108,54 @@ export class LocalSyncAdapter implements SyncAdapter {
     }
   }
 
-  saveSubmissions(items: ArenaSubmission[]): void {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(items));
-    } catch {
-      // Ignore storage quota errors in private browsing mode
+  subscribeSubmissions(callback: (items: ArenaSubmission[]) => void): () => void {
+    this.submissionListeners.add(callback);
+    callback(this.getInitialSubmissions());
+    return () => {
+      this.submissionListeners.delete(callback);
+    };
+  }
+
+  async pushSubmission(item: ArenaSubmission): Promise<void> {
+    const next = [item, ...this.getInitialSubmissions()];
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
     }
+    this.submissionListeners.forEach((cb) => cb(next));
+  }
+
+  async clearSubmissions(): Promise<void> {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify([]));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+    this.submissionListeners.forEach((cb) => cb([]));
+  }
+
+  subscribeAuth(callback: (isAdmin: boolean) => void): () => void {
+    callback(false);
+    return () => {};
+  }
+
+  async signInAdmin(): Promise<void> {
+    throw new Error(
+      'Ứng dụng đang chạy chế độ Local offline (chưa cấu hình biến môi trường Firebase).'
+    );
+  }
+
+  async signOutAdmin(): Promise<void> {
+    // No-op in local mode
+  }
+
+  subscribeConnection(callback: (status: ConnectionStatus) => void): () => void {
+    callback('local');
+    return () => {};
   }
 }
-
-export const defaultSyncAdapter: SyncAdapter = new LocalSyncAdapter();

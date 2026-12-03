@@ -25,17 +25,17 @@ Trước khi bắt đầu sửa code, **AI Agent bắt buộc phải kiểm tra 
 Để 6 nhánh của 6 thành viên gộp (`merge`) vào `main` **không bao giờ đụng nhau**, AI Agent và thành viên **TUYỆT ĐỐI KHÔNG ĐƯỢC SỬA, ĐỔI TÊN, FORMAT LẠI HOẶC XÓA** các file dùng chung sau đây (trừ khi nhóm trưởng `tquang39` trực tiếp yêu cầu):
 
 1. **Cấu hình & Thư viện gốc:**
-   - `package.json`, `package-lock.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `mo_web.bat`, `.gitignore`, `AGENTS.md`, `README.md`.
-   - **CẤM chạy `npm install <gói-mới>`** (như Tailwind, Bootstrap, AntD, MUI, Framer Motion, Three.js, Lucide...). Dự án đã có đủ `react`, `gsap`, `@gsap/react`, `@phosphor-icons/react`. Cài thêm gói mới sẽ làm lệch `package-lock.json` và gây xung đột toàn nhóm.
+   - `package.json`, `package-lock.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `mo_web.bat`, `.gitignore`, `.env.example`, `firebase.rules.json`, `vercel.json`, `DEPLOY_REALTIME.md`, `AGENTS.md`, `README.md`.
+   - **CẤM chạy `npm install <gói-mới>`** (như Tailwind, Bootstrap, AntD, MUI, Framer Motion, Three.js, Lucide...). Dự án đã có đủ `react`, `gsap`, `@gsap/react`, `@phosphor-icons/react`, `firebase`, `qrcode.react`. Cài thêm gói mới sẽ làm lệch `package-lock.json` và gây xung đột toàn nhóm.
 2. **Khung ứng dụng & CSS chung:**
-   - `src/main.tsx`, `src/App.tsx`
+   - `src/main.tsx`, `src/App.tsx`, `src/vite-env.d.ts`
    - `src/styles/tokens.css`, `src/styles/base.css`, `src/styles/layout.css`
    - *Lưu ý:* Nếu muốn viết thêm CSS chỉ dành riêng cho phần X của mình, hãy tạo file `src/stages/stageX/stageX.css`, import trực tiếp vào `StageX...tsx`, và **bắt buộc đặt tiền tố tên class theo số phần** (ví dụ `.s1-card`, `.s2-wire`, `.s5-arena-box`) để không đè lên CSS của 5 người còn lại!
 3. **Động cơ toán học MC/DC & State dùng chung:**
    - `src/engine/types.ts`, `src/engine/mcdcEngine.ts`, `src/engine/scenarios.ts`, `src/engine/mcdcEngine.test.ts` *(đã khớp 100% đáp án bộ Slide LaTeX và pass 7/7 unit test)*.
-   - `src/state/labStore.tsx`, `src/state/syncAdapter.ts`.
+   - `src/state/labStore.tsx`, `src/state/syncAdapter.ts`, `src/state/firebaseSyncAdapter.ts`, `src/state/controlLogic.ts`, `src/state/controlLogic.test.ts`.
 4. **Component dùng chung nhiều phần:**
-   - `src/components/TopNav.tsx`, `src/components/AebTrackCanvas.tsx`, `src/components/LogicCircuitSvg.tsx`, `src/components/BooleanCube3D.tsx`.
+   - `src/components/TopNav.tsx`, `src/components/AdminControlBar.tsx`, `src/components/AdminLoginModal.tsx`, `src/components/QrShareModal.tsx`, `src/components/LockedStageNotice.tsx`, `src/components/AebTrackCanvas.tsx`, `src/components/LogicCircuitSvg.tsx`, `src/components/BooleanCube3D.tsx`.
    - *Lưu ý:* Nếu bạn muốn chỉnh sửa sâu một hình vẽ/mô phỏng chỉ cho riêng phần của mình mà không ảnh hưởng phần người khác (ví dụ Tùng và Lộc đang dùng chung `AebTrackCanvas`, Toàn và Lộc đang dùng chung `BooleanCube3D`), hãy **tạo bản sao riêng đặt trong `src/stages/stageX/`** rồi sửa trên bản sao đó, tuyệt đối không sửa trực tiếp file trong `src/components/`!
 
 ---
