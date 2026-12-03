@@ -25,7 +25,7 @@ Trước khi bắt đầu sửa code, **AI Agent bắt buộc phải kiểm tra 
 Để 6 nhánh của 6 thành viên gộp (`merge`) vào `main` **không bao giờ đụng nhau**, AI Agent và thành viên **TUYỆT ĐỐI KHÔNG ĐƯỢC SỬA, ĐỔI TÊN, FORMAT LẠI HOẶC XÓA** các file dùng chung sau đây (trừ khi nhóm trưởng `tquang39` trực tiếp yêu cầu):
 
 1. **Cấu hình & Thư viện gốc:**
-   - `package.json`, `package-lock.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `mo_web.bat`, `.gitignore`, `AGENTS.md`.
+   - `package.json`, `package-lock.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `mo_web.bat`, `.gitignore`, `AGENTS.md`, `README.md`.
    - **CẤM chạy `npm install <gói-mới>`** (như Tailwind, Bootstrap, AntD, MUI, Framer Motion, Three.js, Lucide...). Dự án đã có đủ `react`, `gsap`, `@gsap/react`, `@phosphor-icons/react`. Cài thêm gói mới sẽ làm lệch `package-lock.json` và gây xung đột toàn nhóm.
 2. **Khung ứng dụng & CSS chung:**
    - `src/main.tsx`, `src/App.tsx`
