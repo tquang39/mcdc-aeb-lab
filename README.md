@@ -1,79 +1,83 @@
 # Phòng thí nghiệm tương tác MC/DC — Hệ thống Phanh khẩn cấp AEB
 
-Ứng dụng web mô phỏng trực quan phục vụ báo cáo chuyên đề 60 phút **Chủ đề 04: Kiểm thử điều kiện logic theo tiêu chuẩn MC/DC (Unique-Cause MC/DC)** thuộc học phần **Logic Ứng Dụng** — Khoa Toán - Cơ - Tin học, Trường Đại học Khoa học Tự nhiên, ĐHQGHN (HUS).
+Ứng dụng web mô phỏng trực quan giúp khám phá bản chất toán học và ứng dụng thực tiễn của tiêu chuẩn kiểm thử **Unique-Cause MC/DC (*Modified Condition/Decision Coverage*)** trên các hệ thống an toàn tới hạn (*Safety-Critical Systems*).
 
-> **QUAN TRỌNG DÀNH CHO THÀNH VIÊN NHÓM & AI AGENT:**  
-> Trước khi chỉnh sửa bất kỳ dòng code nào, **bắt buộc đọc kỹ [`AGENTS.md`](./AGENTS.md)** để nắm rõ phân vùng file của từng thành viên, danh sách file khóa cứng và quy trình tạo nhánh Git tránh xung đột khi gộp code.
-
----
-
-## 1. Cấu trúc 6 Phần tương tác (Đồng bộ 100% với Slide thuyết trình)
-
-Bài toán xuyên suốt: **Hệ thống Phanh khẩn cấp tự động trên ô tô (AEB)** với biểu thức quyết định $F = (A \land B) \lor C$, cùng bài toán hoạt động lớp **Cổng an ninh chung cư thông minh** $F = A \lor (B \land C)$.
-
-| Phần | Thành viên phụ trách | Màn hình tương tác | Nội dung mô phỏng chính |
-|:---:|:---|:---|:---|
-| **I** | **Lương Quang Tùng** | [`src/stages/Stage1AebIntro.tsx`](./src/stages/Stage1AebIntro.tsx) | Đường thử xe AEB 2D chạy GSAP theo khoảng cách $d$, vận tốc $v$, chân phanh $C$; thanh kéo quy đổi chi phí $2^N$ vs $N+1$ ($N=30$: ~340 năm vs ~5 phút); kiểm chứng bẫy biến phụ thuộc $(v>60, v>30)$. |
-| **II** | **Vũ Nhân Tông** | [`src/stages/Stage2LogicCircuit.tsx`](./src/stages/Stage2LogicCircuit.tsx) | Bảng 3 công tắc nguyên tử `A, B, C`, soi dòng lệnh điều kiện ECU, mạch cổng `AND–OR` xung điện thời gian thực và thí nghiệm cắt đứt dây cảm biến minh họa hiện tượng che lấp (*Masking*). |
-| **III** | **Trần Mạnh Toàn** | [`src/stages/Stage3TruthCube.tsx`](./src/stages/Stage3TruthCube.tsx) | Bảng chân trị 8 dòng lọc loại trừ từng bước kết hợp khối siêu lập phương 3D $\{0,1\}^3$ xoay chuột trực tiếp (đối chiếu cây tối ưu 4 đỉnh `{D2,D4,D5,D6}` / `{D2,D3,D4,D6}` với bẫy 5 ca `{D0,D1,D2,D4,D6}`). |
-| **IV** | **Nguyễn Hải Lộc** | [`src/stages/Stage4MutationHunt.tsx`](./src/stages/Stage4MutationHunt.tsx) | Trạm săn bug hộp đen đối chứng $T_1=\{D_0,D_7\}$, $T_2=\{D_0,D_3,D_5,D_6\}$ (khoảng cách Hamming $=2$) và bộ MC/DC chuẩn trước 4 lỗi giả lập kẹt tín hiệu, nối trực tiếp xuống đường thử xe thực tế. |
-| **V** | **Trần Quang Vũ** | [`src/stages/Stage5ClassArena.tsx`](./src/stages/Stage5ClassArena.tsx) | Đấu trường lớp học 8 phút cho bài toán Cổng an ninh $F = A \lor (B \land C)$: cửa kính 2D đóng/mở bằng GSAP, đồng hồ đếm ngược `03:00`, chấm tự động cặp độc lập & bộ 4 ca tối thiểu, bảng lưu kết quả lớp. |
-| **VI** | **Nguyễn Viết Gia Huy** | [`src/stages/Stage6LimitsBoundary.tsx`](./src/stages/Stage6LimitsBoundary.tsx) | Thí nghiệm điểm mù toán tử biên (`v > 30` vs `v >= 30` lệch nhau đúng tại `v = 30.0 km/h` dù đạt 100% MC/DC) và minh họa biểu thức biến lặp $F=(A\land B)\lor(\lnot A\land C)$ cần *Masking MC/DC*. |
+Trong công nghiệp hàng không (**RTCA DO-178C — DAL A**) và ô tô hiện đại (**ISO 26262 — ASIL D**), một quyết định điều khiển thường phụ thuộc vào hàng chục tín hiệu cảm biến đầu vào. Kiểm thử vét cạn $2^N$ tổ hợp là bất khả thi về thời gian, trong khi kiểm thử nhánh đơn thuần (*Decision Coverage*) dễ bỏ lọt lỗi do hiện tượng **che lấp logic (*Masking*)**. Ứng dụng này trực quan hóa cách **MC/DC** thu gọn không gian kiểm thử từ $2^N$ xuống tối thiểu **$N + 1$ ca** mà vẫn chứng minh từng điều kiện nguyên tử có tác động độc lập tới quyết định đầu ra.
 
 ---
 
-## 2. Hướng dẫn cài đặt & Chạy ứng dụng
+## Tính năng & Các mô-đun mô phỏng
 
-### Yêu cầu môi trường
-- **Node.js** `>= 18` (khuyến nghị Node 20/22/24 LTS) và **npm**.
+### 1. Đường thử Phanh khẩn cấp tự động AEB (2D Proving Ground)
+- Mô phỏng trực tiếp bài toán điều khiển phanh $F = (A \land B) \lor C$ theo ba thông số vật lý: khoảng cách radar $d < 10\,\text{m}$ ($A$), vận tốc xe $v > 30\,\text{km/h}$ ($B$) và tín hiệu bàn đạp phanh khẩn cấp của tài xế ($C$).
+- Bộ quy đổi chi phí kiểm thử tương tác từ $N = 3$ đến $N = 30$ điều kiện (đối chiếu thời gian chạy giả lập phần cứng HIL: **~340 năm** với $2^{30}$ ca vét cạn so với **~5 phút** cho $31$ ca MC/DC).
+- Công cụ kiểm chứng giả thiết độc lập thực tế và phát hiện tổ hợp bất khả thi (*infeasible vectors*) khi đặt biến phụ thuộc.
 
-### Dành cho máy thuyết trình trên giảng đường (Windows)
-- Chỉ cần nhấp đúp file **`mo_web.bat`** trong thư mục dự án — script sẽ tự kiểm tra thư viện, bật server local và mở trình duyệt tới `http://localhost:5173` (hoạt động 100% offline không cần mạng phòng học).
-- **Phím tắt trình chiếu nhanh:**
-  - Nhấn phím số **`1` .. `6`**: Chuyển tức thì sang Phần I .. Phần VI.
-  - Nhấn phím **`F`**: Bật/tắt chế độ khung màn chiếu rộng.
+### 2. Phòng thí nghiệm Mạch cổng Logic & Hiện tượng Che lấp (Masking Lab)
+- Sơ đồ cổng `AND` ($\land$) – `OR` ($\lor$) hiển thị dòng tín hiệu thời gian thực đồng bộ với câu lệnh điều kiện trong bộ điều khiển điện tử (ECU).
+- Cho phép giả lập sự cố **đứt dây cảm biến** (kẹt mức `0`) để quan sát trực tiếp cách phần tử chi phối ($1 \lor x = 1$ và $0 \land x = 0$) che giấu hoàn toàn lỗi phần cứng nếu chỉ kiểm thử sơ sài theo *Decision Coverage*.
 
-### Dành cho thành viên nhóm phát triển bằng Terminal
-```powershell
+### 3. Bảng chân trị Lọc loại trừ & Không gian Boolean 3D $\{0,1\}^3$
+- Từng bước cô lập các biến không xét để làm lộ diện các **cặp kiểm thử độc lập (*Independence Pairs*)** ngay trên bảng chân trị 8 dòng.
+- Mô hình **khối siêu lập phương 3D $\{0,1\}^3$ xoay tự do bằng chuột**, biểu diễn mỗi ca kiểm thử là một đỉnh và mỗi cặp độc lập là một cạnh song song trục tọa độ.
+- Minh họa hình học trực tiếp định lý cận dưới $|V| = |E| + k \ge N + 1$: đối chiếu cây khung liên thông tối ưu **4 đỉnh** ($k = 1$) với bẫy chọn nhầm tạo rừng **5 đỉnh, 2 thành phần rời nhau** ($k = 2$).
+
+### 4. Trạm Săn Bug Hộp Đen (Fault Mutation Testing)
+- Thử nghiệm cấy các lỗi phần cứng/lập trình điển hình (kẹt cảm biến ở mức `1` hoặc `0`, viết thiếu điều kiện tốc độ) vào hộp đen điều khiển AEB.
+- Đối chứng trực tiếp vì sao cả bộ kiểm thử 2 ca lẫn bộ kiểm thử 4 ca đạt **100% DC & 100% CC** (khoảng cách Hamming đôi một bằng $2$) đều báo `PASS` và để lọt lỗi ra đường thử thực tế, trong khi bộ 4 ca chuẩn MC/DC phát hiện ngay ca gây lỗi.
+
+### 5. Đấu trường Thực hành — Hệ thống Cổng an ninh thông minh
+- Không gian luyện tập tương tác có bấm giờ cho bài toán mở rộng $F = A \lor (B \land C)$ (Thẻ từ hợp lệ, Camera AI nhận diện khuôn mặt, Mã PIN) kèm mô phỏng cửa kính trượt 2D.
+- Hệ thống chấm và giải thích tự động từng lỗi suy luận thường gặp (dính bẫy che lấp khi $A = 1$, thiếu biến hoặc dư ca kiểm thử).
+
+### 6. Giới hạn của Mô hình: Điểm mù Toán tử Biên & Biến lặp
+- Thanh trượt vận tốc độ phân giải cao đối chiếu đặc tả `v > 30` với mã lỗi `v >= 30`, chứng minh trực quan vì sao đạt **100% MC/DC vẫn không thay thế được Phân tích giá trị biên (*Boundary Value Analysis*)** tại điểm mốc `30.0 km/h`.
+- Khảo sát biểu thức chứa biến lặp $F = (A \land B) \lor (\lnot A \land C)$ để thấy giới hạn của *Unique-Cause MC/DC* và lý do ra đời biến thể *Masking MC/DC*.
+
+---
+
+## Công nghệ & Kiến trúc
+
+- **Giao diện & Mô phỏng hình học:** React 19, TypeScript, Vite 6, đồ họa vector SVG và phép chiếu phối cảnh 3D thời gian thực (không phụ thuộc thư viện WebGL nặng, khởi chạy tức thì trên mọi cấu hình máy chiếu).
+- **Chuyển động & Biểu tượng:** GSAP 3 (`@gsap/react`) tối ưu trên compositor layer, hỗ trợ đầy đủ `prefers-reduced-motion`; hệ thống biểu tượng vector từ `@phosphor-icons/react`.
+- **Động cơ Toán học độc lập (`src/engine/`):** Các thuật toán sinh bảng chân trị, tìm cặp độc lập Unique-Cause, tính khoảng cách Hamming, đếm thành phần liên thông đồ thị và chạy kiểm thử đột biến được viết thuần TypeScript và kiểm chứng tự động bằng **Vitest**.
+
+---
+
+## Khởi chạy trên máy cục bộ
+
+### Yêu cầu
+- **Node.js** `>= 18` và **npm**.
+
+### Cài đặt & Chạy chế độ phát triển
+```bash
 git clone https://github.com/tquang39/mcdc-aeb-lab.git
 cd mcdc-aeb-lab
-npm ci
+npm install
 npm run dev
 ```
+Mở trình duyệt tại **`http://localhost:5173`**. *(Trên Windows có thể nhấp đúp trực tiếp vào file `mo_web.bat` để tự động khởi chạy và mở trình duyệt).*
 
-Các lệnh kiểm tra chất lượng bắt buộc trước khi đẩy code:
-```powershell
-npm run test     # Chạy bộ 7 unit test Vitest kiểm chứng toán học MC/DC
-npm run build    # Kiểm tra TypeScript strict & đóng gói Vite production
+### Chạy kiểm thử & Đóng gói bản dựng
+```bash
+npm run test     # Chạy bộ unit test Vitest kiểm chứng động cơ toán học MC/DC
+npm run build    # Kiểm tra kiểu TypeScript và xuất bản dựng tĩnh vào thư mục dist/
+npm run preview  # Xem trước bản dựng production
 ```
+
+### Phím tắt hỗ trợ trình chiếu
+- Phím **`1` – `6`**: Chuyển nhanh giữa 6 mô-đun mô phỏng.
+- Phím **`F`**: Bật/tắt chế độ mở rộng toàn khung cho màn chiếu lớn.
 
 ---
 
-## 3. Quy trình làm việc nhóm không xung đột Git
+## Nền tảng học thuật & Nguồn tham khảo
 
-1. **Tạo nhánh riêng** theo đúng phần mình phụ trách (không push thẳng vào `main`):
-   - `feat/phan-1-tung` · `feat/phan-2-tong` · `feat/phan-3-toan` · `feat/phan-4-loc` · `feat/phan-5-vu` · `feat/phan-6-huy`
-2. **Chỉ sửa đúng file `StageX...tsx` của phần mình** (hoặc tạo thêm file phụ trong `src/stages/stageX/`). Không tự ý sửa `package.json`, `src/styles/*`, `src/engine/*`, `src/components/*` để tránh xung đột với 5 thành viên còn lại.
-3. Nếu dùng AI hỗ trợ code, hãy mở [`AGENTS.md`](./AGENTS.md) (Mục 4 — Bước 3) và copy đoạn **Prompt khóa phạm vi** dán vào đầu cuộc trò chuyện.
-4. Chạy `git status`, `npm run test` và `npm run build` sạch lỗi trước khi tạo Pull Request về nhánh `main`.
+Dự án được xây dựng phục vụ chuyên đề **Chủ đề 04 — Học phần Logic Ứng Dụng** tại **Khoa Toán - Cơ - Tin học, Trường Đại học Khoa học Tự nhiên, ĐHQGHN (HUS)**, dựa trên các tài liệu nền tảng:
 
----
+1. P. Ammann & J. Offutt (2016), *Introduction to Software Testing* (2nd ed., Chapter 8: Logic Coverage), Cambridge University Press.
+2. J. J. Chilenski & S. P. Miller (1994), *"Applicability of Modified Condition/Decision Coverage to Software Testing"*, Software Engineering Journal, 9(5), 193–200.
+3. K. J. Hayhurst, D. S. Veerhusen, J. J. Chilenski & L. K. Rierson (2001), *A Practical Tutorial on Modified Condition/Decision Coverage*, NASA/TM-2001-210876.
+4. RTCA DO-178C (*Software Considerations in Airborne Systems and Equipment Certification*) & ISO 26262-6 (*Road vehicles — Functional safety*).
 
-## 4. Kiến trúc thư mục & Công nghệ
-
-- **Frontend & Motion:** React 19 + TypeScript + Vite 6 + GSAP 3 (`@gsap/react`) + `@phosphor-icons/react`.
-- **Kiểm thử tự động:** Vitest (`src/engine/mcdcEngine.test.ts`).
-
-```text
-mcdc-aeb-lab/
-├── AGENTS.md                 # Luật phân vùng file & chỉ thị bắt buộc cho AI Agent
-├── README.md                 # Tài liệu tổng quan dự án
-├── mo_web.bat                # Script mở nhanh 1-click trên Windows khi thuyết trình
-├── src/
-│   ├── styles/               # Hệ thống Design Tokens (:root), base & layout responsive
-│   ├── engine/               # Động cơ toán học MC/DC thuần TS & bộ unit test Vitest
-│   ├── state/                # Store trung tâm & SyncAdapter (sẵn sàng mở rộng Realtime)
-│   ├── components/           # Component dùng chung (TopNav, AebTrackCanvas, LogicCircuit, Cube3D)
-│   └── stages/               # 6 màn hình độc lập tương ứng 6 thành viên
-└── vite.config.ts
-```
+*(Quy tắc đóng góp mã nguồn và phân vùng file dành cho thành viên phát triển được quy định riêng tại [`AGENTS.md`](./AGENTS.md)).*
