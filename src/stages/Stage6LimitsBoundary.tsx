@@ -1,140 +1,56 @@
 import React, { useState } from 'react';
-import { SlidersHorizontal, WarningOctagon, CheckCircle, Repeat } from '@phosphor-icons/react';
+import { BookOpen, Repeat, Table } from '@phosphor-icons/react';
 import type { Bit } from '../engine/types';
 
+const DAL_ROWS = [
+  { dal: 'A', impact: 'Thảm họa (máy bay rơi)', coverage: 'MC/DC', asil: 'ASIL D' },
+  { dal: 'B', impact: 'Nguy hiểm, có thể gây thương vong', coverage: 'DC', asil: 'ASIL C' },
+  { dal: 'C', impact: 'Nghiêm trọng', coverage: 'Statement (mỗi lệnh chạy ít nhất 1 lần)', asil: 'ASIL B' },
+  { dal: 'D', impact: 'Nhẹ', coverage: 'Không yêu cầu độ phủ cấu trúc', asil: 'ASIL A' },
+  { dal: 'E', impact: 'Không ảnh hưởng', coverage: 'Không', asil: 'QM' }
+];
+
+const REFERENCES = [
+  {
+    tag: 'Giáo trình',
+    text: 'P. Ammann, J. Offutt. Introduction to Software Testing, 2nd ed., Ch. 8. Cambridge University Press, 2016.',
+    links: [{ label: 'doi:10.1017/9781316771273', href: 'https://doi.org/10.1017/9781316771273' }]
+  },
+  {
+    tag: 'Bài báo gốc',
+    text: 'J. J. Chilenski, S. P. Miller. Applicability of modified condition/decision coverage to software testing. Software Engineering Journal, 9(5):193–200, 1994.',
+    links: [{ label: 'doi:10.1049/sej.1994.0025', href: 'https://doi.org/10.1049/sej.1994.0025' }]
+  },
+  {
+    tag: 'NASA',
+    text: 'K. J. Hayhurst, D. S. Veerhusen, J. J. Chilenski, L. K. Rierson. A Practical Tutorial on Modified Condition/Decision Coverage. NASA/TM-2001-210876, 2001.',
+    links: [{ label: 'ntrs.nasa.gov/citations/20010057789', href: 'https://ntrs.nasa.gov/citations/20010057789' }]
+  },
+  {
+    tag: 'Chuẩn',
+    text: 'RTCA DO-178C. Software Considerations in Airborne Systems and Equipment Certification, 2011. ISO 26262-6:2018. Road vehicles – Functional safety – Part 6: Product development at the software level.',
+    links: [
+      { label: 'RTCA DO-178C', href: 'https://www.rtca.org/do-178/' },
+      { label: 'ISO 26262-6:2018', href: 'https://www.iso.org/standard/68388.html' }
+    ]
+  }
+];
+
 export const Stage6LimitsBoundary: React.FC = () => {
-  const [speedV, setSpeedV] = useState<number>(30);
   const [repA, setRepA] = useState<Bit>(0);
   const [repB, setRepB] = useState<Bit>(1);
   const [repC, setRepC] = useState<Bit>(1);
-
-  // Fixed A=1 (d < 10m), C=0 (pedal not pressed) to isolate condition B
-  const specB: Bit = speedV > 30 ? 1 : 0;
-  const buggyB: Bit = speedV >= 30 ? 1 : 0;
-  const isBoundaryBugHit = specB !== buggyB;
 
   const repF: Bit = (repA === 1 && repB === 1) || (repA === 0 && repC === 1) ? 1 : 0;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-      <div className="grid-2-weighted">
-        <section className="panel">
-          <div className="panel-header">
-            <h2 className="panel-title">
-              <SlidersHorizontal size={20} weight="bold" />
-              <span>Thí nghiệm 1: Lỗi biên toán tử so sánh (v &gt; 30 vs v &ge; 30)</span>
-            </h2>
-            <span className={`status-pill ${isBoundaryBugHit ? 'is-danger' : 'is-safe'}`}>
-              {isBoundaryBugHit ? 'Lệch kết quả ngay tại biên!' : 'Hai hàm cho kết quả giống nhau'}
-            </span>
-          </div>
-
-          <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
-            Giữ cố định vật cản gần (<span className="mono">d = 6 m, A = 1</span>) và chưa đạp phanh (
-            <span className="mono">C = 0</span>). Bộ MC/DC dùng <span className="mono">v = 20</span> (B=0) và{' '}
-            <span className="mono">v = 50</span> (B=1) đạt <strong>100% MC/DC</strong> nhưng vẫn bỏ lọt lỗi viết nhầm dấu <span className="mono">&ge;</span>.
-          </p>
-
-          <div className="control-row">
-            <button type="button" className="btn btn-compact" onClick={() => setSpeedV(20)}>
-              Ca MC/DC (B=0): v = 20 km/h
-            </button>
-            <button type="button" className="btn btn-compact" onClick={() => setSpeedV(50)}>
-              Ca MC/DC (B=1): v = 50 km/h
-            </button>
-            <button type="button" className="btn btn-compact btn-danger" onClick={() => setSpeedV(30)}>
-              Nhảy tới điểm biên: v = 30.0 km/h
-            </button>
-          </div>
-
-          <div>
-            <div className="control-row" style={{ justifyContent: 'space-between' }}>
-              <label htmlFor="s6-speed-slider">Thanh trượt vận tốc tinh chỉnh (bước 0.5 km/h):</label>
-              <span className="status-pill is-brand mono">v = {speedV.toFixed(1)} km/h</span>
-            </div>
-            <input
-              id="s6-speed-slider"
-              type="range"
-              min={0}
-              max={60}
-              step={0.5}
-              value={speedV}
-              onChange={(e) => setSpeedV(Number(e.target.value))}
-            />
-          </div>
-
-          {/* Number line SVG */}
-          <svg
-            viewBox="0 0 600 96"
-            role="img"
-            aria-label="Trục số vận tốc minh họa điểm biên 30 km/h"
-            style={{
-              width: '100%',
-              height: 'auto',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-subtle)',
-              backgroundColor: 'var(--bg-elevated)'
-            }}
-          >
-            <line x1="40" y1="54" x2="560" y2="54" stroke="var(--border-strong)" strokeWidth="4" />
-            {/* Boundary marker at v = 30 (x = 300) */}
-            <line x1="300" y1="22" x2="300" y2="76" stroke="var(--signal-danger)" strokeWidth="2.5" strokeDasharray="4 3" />
-            <text x="300" y="17" textAnchor="middle" fontSize="11.5" fontWeight="700" fontFamily="var(--font-mono)" fill="var(--signal-danger)">
-              Biên 30.0 km/h
-            </text>
-            {/* MC/DC sample points v=20 (x=213) and v=50 (x=473) */}
-            <circle cx={40 + (20 / 60) * 520} cy="54" r="6" fill="var(--brand-primary)" />
-            <text x={40 + (20 / 60) * 520} y="82" textAnchor="middle" fontSize="10.5" fontFamily="var(--font-mono)" fill="var(--brand-primary)">
-              20 (MC/DC)
-            </text>
-            <circle cx={40 + (50 / 60) * 520} cy="54" r="6" fill="var(--brand-primary)" />
-            <text x={40 + (50 / 60) * 520} y="82" textAnchor="middle" fontSize="10.5" fontFamily="var(--font-mono)" fill="var(--brand-primary)">
-              50 (MC/DC)
-            </text>
-            {/* Current v marker */}
-            <circle
-              cx={40 + (speedV / 60) * 520}
-              cy="54"
-              r="9"
-              fill={isBoundaryBugHit ? 'var(--signal-danger)' : 'var(--signal-safe)'}
-              stroke="var(--bg-surface)"
-              strokeWidth="2.5"
-            />
-          </svg>
-
-          <div className="metric-strip">
-            <div className="metric-box">
-              <span className="metric-label">Đặc tả chuẩn (v &gt; 30)</span>
-              <span className="metric-value mono" style={{ color: 'var(--brand-primary)' }}>
-                F = {specB} ({specB === 1 ? 'Phanh' : 'Chưa phanh'})
-              </span>
-            </div>
-            <div className="metric-box">
-              <span className="metric-label">Code lập trình nhầm (v &ge; 30)</span>
-              <span
-                className="metric-value mono"
-                style={{ color: isBoundaryBugHit ? 'var(--signal-danger)' : 'var(--signal-safe)' }}
-              >
-                F&apos; = {buggyB} ({buggyB === 1 ? 'Phanh' : 'Chưa phanh'})
-              </span>
-            </div>
-          </div>
-
-          <div className={`callout ${isBoundaryBugHit ? 'is-danger' : 'is-safe'}`} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {isBoundaryBugHit ? <WarningOctagon size={20} weight="fill" /> : <CheckCircle size={20} weight="fill" />}
-            <span>
-              {isBoundaryBugHit
-                ? 'Đạt 100% MC/DC vẫn lọt lỗi! MC/DC coi "v > 30" là 1 biến 0/1 nên phải kết hợp Phân tích giá trị biên (v = 30).'
-                : 'Tại vận tốc này, cả đặc tả và code lỗi đều cho cùng 1 kết quả nên lỗi biên bị che khuất.'}
-            </span>
-          </div>
-        </section>
-
+      <div className="grid-2">
         <section className="panel">
           <div className="panel-header">
             <h3 className="panel-title">
               <Repeat size={20} weight="bold" />
-              <span>Thí nghiệm 2: Biến lặp &amp; Lập luận 3 lớp (Slide VI.2)</span>
+              <span>Thí nghiệm 1: Biến lặp &amp; Lập luận 3 lớp (Slide VI.2)</span>
             </h3>
           </div>
 
@@ -180,7 +96,62 @@ export const Stage6LimitsBoundary: React.FC = () => {
             </div>
           </div>
         </section>
+
+        <section className="panel">
+          <div className="panel-header">
+            <h3 className="panel-title">
+              <Table size={20} weight="bold" />
+              <span>So sánh cấp DAL (DO-178C) và ASIL (ISO 26262)</span>
+            </h3>
+          </div>
+
+          <table className="truth-table">
+            <thead>
+              <tr>
+                <th>DAL</th>
+                <th>Hậu quả khi lỗi</th>
+                <th>Độ phủ yêu cầu</th>
+                <th>Tương đương ở ô tô</th>
+              </tr>
+            </thead>
+            <tbody>
+              {DAL_ROWS.map((r) => (
+                <tr key={r.dal} className={r.dal === 'A' ? 'is-selected' : undefined}>
+                  <td className="mono">{r.dal}</td>
+                  <td>{r.impact}</td>
+                  <td>{r.coverage}</td>
+                  <td className="mono">{r.asil}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       </div>
+
+      <section className="panel">
+        <div className="panel-header">
+          <h3 className="panel-title">
+            <BookOpen size={20} weight="bold" />
+            <span>Tài liệu tham khảo</span>
+          </h3>
+        </div>
+
+        <ol style={{ margin: 0, paddingLeft: 'var(--space-5)', display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', fontSize: '0.88rem' }}>
+          {REFERENCES.map((r) => (
+            <li key={r.tag}>
+              <strong>[{r.tag}]</strong> {r.text}{' '}
+              {r.links.map((l, i) => (
+                <React.Fragment key={l.href}>
+                  {i > 0 && ' · '}
+                  <a href={l.href} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand-primary)' }}>
+                    {l.label}
+                  </a>
+                </React.Fragment>
+              ))}
+            </li>
+          ))}
+        </ol>
+      </section>
     </div>
   );
 };
