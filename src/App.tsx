@@ -40,10 +40,6 @@ const LabWorkspace: React.FC = () => {
             <h1 className="stage-title">
               Phần {stageMeta.roman}: {stageMeta.title}
             </h1>
-            <p className="stage-desc">
-              Phụ trách trình bày: <strong>{stageMeta.presenter}</strong> ({stageMeta.duration}), dùng phím tắt{' '}
-              <span className="mono">1..6</span> để chuyển phần nhanh trên máy chiếu.
-            </p>
           </div>
           <div className="stage-formula-badge">
             <span className="mono">{formulaText}</span>
