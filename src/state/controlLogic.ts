@@ -1,4 +1,9 @@
+import { evaluateTestSuite, generateTruthTable } from '../engine/mcdcEngine';
+import { GATE_SCENARIO } from '../engine/scenarios';
+import type { RowId } from '../engine/types';
+
 export type StageId = 1 | 2 | 3 | 4 | 5 | 6;
+export type ArenaChallengeMode = 'pair_b' | 'pair_c' | 'min_4';
 
 export interface PresentationControlState {
   unlockedStages: StageId[];
@@ -6,6 +11,8 @@ export interface PresentationControlState {
   autoFollow: boolean;
   arenaOpen: boolean;
   arenaEndsAt: number | null;
+  arenaRevealed: boolean;
+  arenaMode: ArenaChallengeMode;
   updatedAt: number;
 }
 
@@ -17,6 +24,8 @@ export const LOCAL_DEFAULT_CONTROL: PresentationControlState = {
   autoFollow: false,
   arenaOpen: true,
   arenaEndsAt: null,
+  arenaRevealed: false,
+  arenaMode: 'pair_b',
   updatedAt: 0
 };
 
@@ -26,11 +35,17 @@ export const REALTIME_DEFAULT_CONTROL: PresentationControlState = {
   autoFollow: true,
   arenaOpen: false,
   arenaEndsAt: null,
+  arenaRevealed: false,
+  arenaMode: 'pair_b',
   updatedAt: 0
 };
 
 function isValidStageId(value: unknown): value is StageId {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 6;
+}
+
+function isValidArenaMode(value: unknown): value is ArenaChallengeMode {
+  return value === 'pair_b' || value === 'pair_c' || value === 'min_4';
 }
 
 export function sanitizeControlState(
@@ -65,6 +80,9 @@ export function sanitizeControlState(
       typeof rec.arenaEndsAt === 'number' && Number.isFinite(rec.arenaEndsAt)
         ? rec.arenaEndsAt
         : null,
+    arenaRevealed:
+      typeof rec.arenaRevealed === 'boolean' ? rec.arenaRevealed : fallback.arenaRevealed,
+    arenaMode: isValidArenaMode(rec.arenaMode) ? rec.arenaMode : fallback.arenaMode,
     updatedAt: typeof rec.updatedAt === 'number' ? rec.updatedAt : Date.now()
   };
 }
@@ -146,6 +164,98 @@ export function resetSessionControl(): PresentationControlState {
     autoFollow: true,
     arenaOpen: false,
     arenaEndsAt: null,
+    arenaRevealed: false,
+    arenaMode: 'pair_b',
     updatedAt: Date.now()
+  };
+}
+
+export interface ArenaEvalResult {
+  passed: boolean;
+  kind: 'safe' | 'warn' | 'danger';
+  message: string;
+}
+
+export function evaluateArenaAnswer(
+  mode: ArenaChallengeMode,
+  pickedIds: RowId[]
+): ArenaEvalResult {
+  const sorted = Array.from(new Set(pickedIds)).sort();
+  const table = generateTruthTable(GATE_SCENARIO);
+
+  if (mode === 'pair_b') {
+    if (sorted.length !== 2) {
+      return {
+        passed: false,
+        kind: 'warn',
+        message: 'Một cặp độc lập phải gồm đúng 2 dòng trên bảng chân trị.'
+      };
+    }
+    if (sorted[0] === 'D1' && sorted[1] === 'D3') {
+      return {
+        passed: true,
+        kind: 'safe',
+        message:
+          'Chính xác tuyệt đối! Cặp (D1, D3): giữ A=0 (chống che lấp), giữ C=1 (mở nhánh B∧C), chỉ B đổi 0->1 làm F đổi 0->1.'
+      };
+    }
+    const rows = sorted.map((id) => table.find((r) => r.id === id)).filter(Boolean);
+    if (rows.some((r) => r!.A === 1)) {
+      return {
+        passed: false,
+        kind: 'danger',
+        message:
+          'Bẫy che lấp! Có dòng chứa A = 1 (thẻ từ hợp lệ đã ép cổng mở F = 1 bất kể B). Phải khóa A = 0!'
+      };
+    }
+    return {
+      passed: false,
+      kind: 'danger',
+      message: 'Chưa đúng: cặp bạn chọn chưa giữ nguyên (A=0, C=1) và làm F đảo chiều chỉ do biến B.'
+    };
+  }
+
+  if (mode === 'pair_c') {
+    if (sorted.length !== 2) {
+      return {
+        passed: false,
+        kind: 'warn',
+        message: 'Một cặp độc lập phải gồm đúng 2 dòng trên bảng chân trị.'
+      };
+    }
+    if (sorted[0] === 'D2' && sorted[1] === 'D3') {
+      return {
+        passed: true,
+        kind: 'safe',
+        message:
+          'Chính xác! Cặp (D2, D3): giữ A=0 và B=1, chỉ mã PIN (C) đổi 0->1 làm cổng đổi từ Đóng sang Mở.'
+      };
+    }
+    return {
+      passed: false,
+      kind: 'danger',
+      message: 'Chưa đúng: để cô lập C trong F = A ∨ (B ∧ C), phải khóa A = 0 và bật B = 1.'
+    };
+  }
+
+  const report = evaluateTestSuite(GATE_SCENARIO, sorted);
+  if (report.isMinimal) {
+    return {
+      passed: true,
+      kind: 'safe',
+      message: `Xuất sắc! Bộ {${sorted.join(', ')}} đạt 100% Unique-Cause MC/DC với đúng tối thiểu N+1 = 4 ca.`
+    };
+  }
+  if (report.isRedundantMcdc) {
+    return {
+      passed: false,
+      kind: 'warn',
+      message: `Đạt 100% MC/DC nhưng bị dính bẫy ${sorted.length} ca! Hãy chọn cặp của A dùng chung được D1 hoặc D2 để rút về 4 ca.`
+    };
+  }
+  return {
+    passed: false,
+    kind: 'danger',
+    message: `Mới đạt ${report.mcdcPercent}% MC/DC (${report.coveredVarsCount}/3 biến có cặp độc lập). Cần phủ đủ cả A, B và C.`
   };
 }

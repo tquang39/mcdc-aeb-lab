@@ -6,11 +6,12 @@ import {
   resetSessionControl,
   toggleStageLock,
   unlockAllStages,
+  type ArenaChallengeMode,
   type PresentationControlState,
   type StageId
 } from './controlLogic';
 
-export type { StageId };
+export type { ArenaChallengeMode, StageId };
 import { getSyncAdapter } from './firebaseSyncAdapter';
 import type { ConnectionStatus } from './syncAdapter';
 
@@ -100,6 +101,8 @@ interface LabContextValue {
   resetSession: () => Promise<void>;
   startArenaCountdown: (durationSec: number) => Promise<void>;
   stopArenaCountdown: () => Promise<void>;
+  setArenaRevealed: (revealed: boolean) => Promise<void>;
+  setArenaMode: (mode: ArenaChallengeMode) => Promise<void>;
 
   signInAdmin: (email: string, password: string) => Promise<boolean>;
   signOutAdmin: () => Promise<void>;
@@ -283,6 +286,7 @@ export const LabStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       ...controlState,
       arenaOpen: true,
       arenaEndsAt: Date.now() + durationSec * 1000,
+      arenaRevealed: false,
       updatedAt: Date.now()
     });
   };
@@ -292,6 +296,24 @@ export const LabStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       ...controlState,
       arenaOpen: false,
       arenaEndsAt: null,
+      updatedAt: Date.now()
+    });
+  };
+
+  const setArenaRevealed = async (revealed: boolean) => {
+    await applyControl({
+      ...controlState,
+      arenaRevealed: revealed,
+      arenaOpen: revealed ? false : controlState.arenaOpen,
+      updatedAt: Date.now()
+    });
+  };
+
+  const setArenaMode = async (mode: ArenaChallengeMode) => {
+    await applyControl({
+      ...controlState,
+      arenaMode: mode,
+      arenaRevealed: false,
       updatedAt: Date.now()
     });
   };
@@ -363,6 +385,8 @@ export const LabStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         resetSession,
         startArenaCountdown,
         stopArenaCountdown,
+        setArenaRevealed,
+        setArenaMode,
         signInAdmin,
         signOutAdmin,
         submissions,

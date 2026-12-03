@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   advanceToNextStage,
   canAccessStage,
+  evaluateArenaAnswer,
   LOCAL_DEFAULT_CONTROL,
   REALTIME_DEFAULT_CONTROL,
   resetSessionControl,
@@ -11,12 +12,17 @@ import {
 } from './controlLogic';
 
 describe('Realtime Admin-Unlock Control Logic', () => {
-  it('mặc định Local mở cả 6 phần, còn mặc định Realtime chỉ mở Phần I', () => {
+  it('mặc định Local mở cả 6 phần, còn mặc định Realtime chỉ mở Phần I và ẩn đáp án', () => {
     expect(LOCAL_DEFAULT_CONTROL.unlockedStages).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(LOCAL_DEFAULT_CONTROL.arenaRevealed).toBe(false);
+    expect(LOCAL_DEFAULT_CONTROL.arenaMode).toBe('pair_b');
+
     expect(REALTIME_DEFAULT_CONTROL.unlockedStages).toEqual([1]);
     expect(REALTIME_DEFAULT_CONTROL.currentLiveStage).toBe(1);
     expect(REALTIME_DEFAULT_CONTROL.autoFollow).toBe(true);
     expect(REALTIME_DEFAULT_CONTROL.arenaOpen).toBe(false);
+    expect(REALTIME_DEFAULT_CONTROL.arenaRevealed).toBe(false);
+    expect(REALTIME_DEFAULT_CONTROL.arenaMode).toBe('pair_b');
   });
 
   it('chặn khán giả vào phần chưa mở nhưng luôn cho phép Admin truy cập mọi phần', () => {
@@ -54,7 +60,7 @@ describe('Realtime Admin-Unlock Control Logic', () => {
     expect(lockedTwo.currentLiveStage).toBe(1);
   });
 
-  it('unlockAllStages mở đủ 6 phần và resetSessionControl đưa về chỉ mở Phần I', () => {
+  it('unlockAllStages mở đủ 6 phần và resetSessionControl đưa về trạng thái sạch ban đầu', () => {
     const allOpen = unlockAllStages(REALTIME_DEFAULT_CONTROL);
     expect(allOpen.unlockedStages).toEqual([1, 2, 3, 4, 5, 6]);
 
@@ -63,15 +69,43 @@ describe('Realtime Admin-Unlock Control Logic', () => {
     expect(reset.currentLiveStage).toBe(1);
     expect(reset.arenaOpen).toBe(false);
     expect(reset.arenaEndsAt).toBeNull();
+    expect(reset.arenaRevealed).toBe(false);
+    expect(reset.arenaMode).toBe('pair_b');
   });
 
   it('sanitizeControlState làm sạch dữ liệu lỗi từ mạng và giữ invariant an toàn', () => {
     const cleaned = sanitizeControlState(
-      { unlockedStages: [4, 2, 99, 2], currentLiveStage: 6, autoFollow: 'yes' },
+      {
+        unlockedStages: [4, 2, 99, 2],
+        currentLiveStage: 6,
+        autoFollow: 'yes',
+        arenaRevealed: true,
+        arenaMode: 'invalid_mode'
+      },
       REALTIME_DEFAULT_CONTROL
     );
     expect(cleaned.unlockedStages).toEqual([2, 4]);
     expect(cleaned.currentLiveStage).toBe(4);
     expect(cleaned.autoFollow).toBe(true);
+    expect(cleaned.arenaRevealed).toBe(true);
+    expect(cleaned.arenaMode).toBe('pair_b');
+  });
+
+  it('evaluateArenaAnswer chấm chính xác cả 3 chế độ câu hỏi Phần V', () => {
+    expect(evaluateArenaAnswer('pair_b', ['D1', 'D3']).passed).toBe(true);
+    expect(evaluateArenaAnswer('pair_b', ['D5', 'D7'])).toMatchObject({
+      passed: false,
+      kind: 'danger'
+    });
+
+    expect(evaluateArenaAnswer('pair_c', ['D2', 'D3']).passed).toBe(true);
+    expect(evaluateArenaAnswer('pair_c', ['D1', 'D3']).passed).toBe(false);
+
+    expect(evaluateArenaAnswer('min_4', ['D1', 'D2', 'D3', 'D5']).passed).toBe(true);
+    expect(evaluateArenaAnswer('min_4', ['D1', 'D2', 'D3', 'D6']).passed).toBe(true);
+    expect(evaluateArenaAnswer('min_4', ['D0', 'D1', 'D2', 'D3', 'D4'])).toMatchObject({
+      passed: false,
+      kind: 'warn'
+    });
   });
 });

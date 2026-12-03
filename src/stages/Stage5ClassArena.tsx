@@ -10,16 +10,45 @@ import {
   LockKey,
   Trophy,
   CheckCircle,
-  Warning
+  Warning,
+  Eye,
+  EyeSlash,
+  Medal
 } from '@phosphor-icons/react';
-import { evaluateTestSuite, generateTruthTable } from '../engine/mcdcEngine';
+import { generateTruthTable } from '../engine/mcdcEngine';
 import { GATE_SCENARIO } from '../engine/scenarios';
 import type { Bit, RowId } from '../engine/types';
+import { evaluateArenaAnswer, type ArenaChallengeMode, type ArenaEvalResult } from '../state/controlLogic';
 import { useLabStore } from '../state/labStore';
 
 gsap.registerPlugin(useGSAP);
 
-type ArenaMode = 'pair_b' | 'pair_c' | 'min_4';
+const CHALLENGE_META: Record<
+  ArenaChallengeMode,
+  { buttonLabel: string; officialRows: RowId[]; officialTitle: string; explanation: string }
+> = {
+  pair_b: {
+    buttonLabel: 'Câu 1: Tìm cặp độc lập cho biến B (Khuôn mặt AI)',
+    officialRows: ['D1', 'D3'],
+    officialTitle: 'Đáp án chuẩn Câu 1: Cặp độc lập của B là (D1, D3)',
+    explanation:
+      'Khóa A = 0 để thẻ từ không che lấp nhánh sau, bật C = 1 để mở khóa phép (B ∧ C), rồi lật B từ 0 sang 1 thu được D1(0,0,1) -> 0 và D3(0,1,1) -> 1.'
+  },
+  pair_c: {
+    buttonLabel: 'Câu phụ: Tìm cặp độc lập cho biến C (Mã PIN)',
+    officialRows: ['D2', 'D3'],
+    officialTitle: 'Đáp án chuẩn Câu phụ: Cặp độc lập của C là (D2, D3)',
+    explanation:
+      'Khóa A = 0 để chống che lấp và bật B = 1 để cô lập C, rồi lật C từ 0 sang 1 thu được D2(0,1,0) -> 0 và D3(0,1,1) -> 1.'
+  },
+  min_4: {
+    buttonLabel: 'Mở rộng: Gộp bộ tối thiểu 4 ca',
+    officialRows: ['D1', 'D2', 'D3', 'D5'],
+    officialTitle: 'Đáp án chuẩn Mở rộng: Bộ 4 ca tối thiểu {D1, D2, D3, D5} hoặc {D1, D2, D3, D6}',
+    explanation:
+      'Cặp B = (D1, D3) và cặp C = (D2, D3) đã dùng chung D3. Chọn thêm A = (D1, D5) hoặc A = (D2, D6) để tái sử dụng D1/D2, đạt chuẩn cận dưới N+1 = 4 ca.'
+  }
+};
 
 export const Stage5ClassArena: React.FC = () => {
   const {
@@ -30,16 +59,23 @@ export const Stage5ClassArena: React.FC = () => {
     isAdmin,
     controlState,
     startArenaCountdown,
-    stopArenaCountdown
+    stopArenaCountdown,
+    setArenaRevealed,
+    setArenaMode
   } = useLabStore();
-  const doorScopeRef = useRef<HTMLDivElement>(null);
+  const arenaScopeRef = useRef<HTMLDivElement>(null);
 
-  const [mode, setMode] = useState<ArenaMode>('pair_b');
+  const [localMode, setLocalMode] = useState<ArenaChallengeMode>('pair_b');
   const [pickedIds, setPickedIds] = useState<RowId[]>([]);
-  const [feedback, setFeedback] = useState<{ kind: 'idle' | 'safe' | 'warn' | 'danger'; text: string }>({
+  const [localFeedback, setLocalFeedback] = useState<{ kind: 'idle' | 'safe' | 'warn' | 'danger'; text: string }>({
     kind: 'idle',
     text: 'Chọn các dòng trên bảng chân trị rồi bấm Kiểm tra đáp án.'
   });
+  const [lastSubmitted, setLastSubmitted] = useState<{
+    studentName: string;
+    note: string;
+    result: ArenaEvalResult;
+  } | null>(null);
 
   // Live security gate preview inputs
   const [gateA, setGateA] = useState<Bit>(0);
@@ -56,7 +92,15 @@ export const Stage5ClassArena: React.FC = () => {
   const [studentName, setStudentName] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const activeMode: ArenaChallengeMode = isRealtimeEnabled ? controlState.arenaMode : localMode;
   const table = useMemo(() => generateTruthTable(GATE_SCENARIO), []);
+
+  // Reset local pick/receipt whenever Admin switches challenge mode or restarts round
+  useEffect(() => {
+    if (!isRealtimeEnabled) return;
+    setPickedIds([]);
+    setLastSubmitted(null);
+  }, [isRealtimeEnabled, controlState.arenaMode, controlState.arenaEndsAt]);
 
   useEffect(() => {
     if (isRealtimeEnabled) {
@@ -82,8 +126,24 @@ export const Stage5ClassArena: React.FC = () => {
       : 180
     : localSecondsLeft;
 
-  const canSubmit = !isRealtimeEnabled || controlState.arenaOpen || isAdmin;
+  const isTimeUp = isRealtimeEnabled && controlState.arenaEndsAt !== null && secondsLeft === 0;
+  const isAnswerRevealed = !isRealtimeEnabled || controlState.arenaRevealed || isTimeUp;
+  const isSubmissionOpen = !isRealtimeEnabled || (controlState.arenaOpen && !isTimeUp && !controlState.arenaRevealed);
+  const canSubmit = !isRealtimeEnabled || isSubmissionOpen;
   const canManageArena = !isRealtimeEnabled || isAdmin;
+
+  // Compute Top 1..3 ranks among correct submissions sorted by fastest elapsedSeconds
+  const rankById = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!isAnswerRevealed) return map;
+    const winners = [...submissions]
+      .filter((s) => s.passed)
+      .sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+    winners.slice(0, 3).forEach((item, idx) => {
+      map.set(item.id, idx + 1);
+    });
+    return map;
+  }, [submissions, isAnswerRevealed]);
 
   useGSAP(
     () => {
@@ -108,89 +168,46 @@ export const Stage5ClassArena: React.FC = () => {
         }
       );
     },
-    { scope: doorScopeRef, dependencies: [gateOpen] }
+    { scope: arenaScopeRef, dependencies: [gateOpen] }
+  );
+
+  useGSAP(
+    () => {
+      if (!isRealtimeEnabled || !isAnswerRevealed) return;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          '.arena-reveal-box',
+          { scale: 0.97, autoAlpha: 0.5 },
+          { scale: 1, autoAlpha: 1, duration: 0.28, ease: 'power2.out' }
+        );
+      });
+    },
+    { scope: arenaScopeRef, dependencies: [isRealtimeEnabled, isAnswerRevealed] }
   );
 
   const toggleRow = (id: RowId) => {
+    if (isRealtimeEnabled && isAnswerRevealed && !isAdmin) return;
     setPickedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const switchMode = (nextMode: ArenaMode) => {
-    setMode(nextMode);
+  const handleSelectMode = (nextMode: ArenaChallengeMode) => {
+    if (isRealtimeEnabled) {
+      if (!isAdmin) return;
+      void setArenaMode(nextMode);
+      return;
+    }
+    setLocalMode(nextMode);
     setPickedIds([]);
-    setFeedback({
+    setLocalFeedback({
       kind: 'idle',
       text: 'Đã chuyển vòng thử thách. Mời chọn lại các dòng đáp án.'
     });
   };
 
-  const handleCheck = () => {
-    const sorted = [...pickedIds].sort();
-    if (mode === 'pair_b') {
-      if (sorted.length !== 2) {
-        setFeedback({ kind: 'warn', text: 'Một cặp độc lập phải gồm đúng 2 dòng trên bảng chân trị.' });
-        return;
-      }
-      if (sorted[0] === 'D1' && sorted[1] === 'D3') {
-        setFeedback({
-          kind: 'safe',
-          text: 'Chính xác tuyệt đối! Cặp (D1, D3): giữ A=0 (chống che lấp), giữ C=1 (mở nhánh B∧C), chỉ B đổi 0->1 làm F đổi 0->1.'
-        });
-        return;
-      }
-      const rows = sorted.map((id) => table.find((r) => r.id === id)!);
-      if (rows.some((r) => r.A === 1)) {
-        setFeedback({
-          kind: 'danger',
-          text: 'Bẫy che lấp! Có dòng chứa A = 1 (thẻ từ hợp lệ đã ép cổng mở F = 1 bất kể B). Phải khóa A = 0!'
-        });
-        return;
-      }
-      setFeedback({
-        kind: 'danger',
-        text: 'Chưa đúng: cặp bạn chọn chưa giữ nguyên (A=0, C=1) và làm F đảo chiều chỉ do biến B.'
-      });
-      return;
-    }
-
-    if (mode === 'pair_c') {
-      if (sorted.length !== 2) {
-        setFeedback({ kind: 'warn', text: 'Một cặp độc lập phải gồm đúng 2 dòng trên bảng chân trị.' });
-        return;
-      }
-      if (sorted[0] === 'D2' && sorted[1] === 'D3') {
-        setFeedback({
-          kind: 'safe',
-          text: 'Chính xác! Cặp (D2, D3): giữ A=0 và B=1, chỉ mã PIN (C) đổi 0->1 làm cổng đổi từ Đóng sang Mở.'
-        });
-        return;
-      }
-      setFeedback({
-        kind: 'danger',
-        text: 'Chưa đúng: để cô lập C trong F = A ∨ (B ∧ C), phải khóa A = 0 và bật B = 1.'
-      });
-      return;
-    }
-
-    const report = evaluateTestSuite(GATE_SCENARIO, sorted);
-    if (report.isMinimal) {
-      setFeedback({
-        kind: 'safe',
-        text: `Xuất sắc! Bộ {${sorted.join(', ')}} đạt 100% Unique-Cause MC/DC với đúng tối thiểu N+1 = 4 ca.`
-      });
-      return;
-    }
-    if (report.isRedundantMcdc) {
-      setFeedback({
-        kind: 'warn',
-        text: `Đạt 100% MC/DC nhưng bị dính bẫy ${sorted.length} ca! Hãy chọn cặp của A dùng chung được D1 hoặc D2 để rút về 4 ca.`
-      });
-      return;
-    }
-    setFeedback({
-      kind: 'danger',
-      text: `Mới đạt ${report.mcdcPercent}% MC/DC (${report.coveredVarsCount}/3 biến có cặp độc lập). Cần phủ đủ cả A, B và C.`
-    });
+  const handleLocalCheck = () => {
+    const res = evaluateArenaAnswer(activeMode, pickedIds);
+    setLocalFeedback({ kind: res.kind, text: res.message });
   };
 
   const handleSaveScore = async (e: React.FormEvent) => {
@@ -198,16 +215,31 @@ export const Stage5ClassArena: React.FC = () => {
     if (!studentName.trim() || !canSubmit) return;
     setSubmitting(true);
     try {
+      const sorted = Array.from(new Set(pickedIds)).sort();
+      const evalResult = evaluateArenaAnswer(activeMode, sorted);
       const elapsed = Math.max(0, 180 - secondsLeft);
       const challengeLabel =
-        mode === 'pair_b' ? 'Tìm cặp B' : mode === 'pair_c' ? 'Tìm cặp C' : 'Gộp 4 ca tối thiểu';
+        activeMode === 'pair_b'
+          ? 'Tìm cặp B'
+          : activeMode === 'pair_c'
+            ? 'Tìm cặp C'
+            : 'Gộp 4 ca tối thiểu';
+
       await addSubmission({
         studentName: studentName.trim(),
         challengeTitle: challengeLabel,
         elapsedSeconds: elapsed,
-        passed: feedback.kind === 'safe',
-        note: pickedIds.join(', ')
+        passed: evalResult.passed,
+        note: sorted.join(', ')
       });
+
+      if (isRealtimeEnabled) {
+        setLastSubmitted({
+          studentName: studentName.trim(),
+          note: sorted.join(', '),
+          result: evalResult
+        });
+      }
       setStudentName('');
     } finally {
       setSubmitting(false);
@@ -216,9 +248,10 @@ export const Stage5ClassArena: React.FC = () => {
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const ss = String(secondsLeft % 60).padStart(2, '0');
+  const challengeInfo = CHALLENGE_META[activeMode];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+    <div ref={arenaScopeRef} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
       <section className="panel">
         <div className="panel-header">
           <h2 className="panel-title">
@@ -234,24 +267,44 @@ export const Stage5ClassArena: React.FC = () => {
             </span>
 
             {isRealtimeEnabled && (
-              <span className={`status-pill ${controlState.arenaOpen ? 'is-safe' : 'is-warn'}`}>
-                {controlState.arenaOpen ? 'Đang mở nộp bài' : 'Chờ mở đấu trường'}
+              <span
+                className={`status-pill ${
+                  isAnswerRevealed ? 'is-brand' : isSubmissionOpen ? 'is-safe' : 'is-warn'
+                }`}
+              >
+                {isAnswerRevealed
+                  ? isTimeUp && !controlState.arenaRevealed
+                    ? 'Hết giờ, đã công bố đáp án'
+                    : 'Đã công bố đáp án'
+                  : isSubmissionOpen
+                    ? 'Đang mở nộp bài'
+                    : 'Chờ mở đấu trường'}
               </span>
             )}
 
             {canManageArena && (
               <>
                 {isRealtimeEnabled ? (
-                  <button
-                    type="button"
-                    className={`btn btn-compact ${controlState.arenaOpen ? 'btn-danger' : 'btn-primary'}`}
-                    onClick={() =>
-                      void (controlState.arenaOpen ? stopArenaCountdown() : startArenaCountdown(180))
-                    }
-                  >
-                    {controlState.arenaOpen ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
-                    <span>{controlState.arenaOpen ? 'Đóng nộp bài' : 'Mở Đấu trường 3:00'}</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className={`btn btn-compact ${isSubmissionOpen ? 'btn-danger' : 'btn-primary'}`}
+                      onClick={() =>
+                        void (isSubmissionOpen ? stopArenaCountdown() : startArenaCountdown(180))
+                      }
+                    >
+                      {isSubmissionOpen ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
+                      <span>{isSubmissionOpen ? 'Đóng nộp bài' : 'Mở Đấu trường 3:00'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-compact ${controlState.arenaRevealed ? 'btn-safe' : ''}`}
+                      onClick={() => void setArenaRevealed(!controlState.arenaRevealed)}
+                    >
+                      {controlState.arenaRevealed ? <EyeSlash size={16} /> : <Eye size={16} />}
+                      <span>{controlState.arenaRevealed ? 'Ẩn đáp án' : 'Công bố đáp án'}</span>
+                    </button>
+                  </>
                 ) : (
                   <>
                     <button
@@ -281,56 +334,42 @@ export const Stage5ClassArena: React.FC = () => {
         </div>
 
         <div className="control-row">
-          <button
-            type="button"
-            className={`btn btn-compact ${mode === 'pair_b' ? 'btn-primary' : ''}`}
-            onClick={() => switchMode('pair_b')}
-          >
-            Câu 1: Tìm cặp độc lập cho biến B (Khuôn mặt AI)
-          </button>
-          <button
-            type="button"
-            className={`btn btn-compact ${mode === 'pair_c' ? 'btn-primary' : ''}`}
-            onClick={() => switchMode('pair_c')}
-          >
-            Câu phụ: Tìm cặp độc lập cho biến C (Mã PIN)
-          </button>
-          <button
-            type="button"
-            className={`btn btn-compact ${mode === 'min_4' ? 'btn-primary' : ''}`}
-            onClick={() => switchMode('min_4')}
-          >
-            Mở rộng: Gộp bộ tối thiểu 4 ca
-          </button>
+          {(['pair_b', 'pair_c', 'min_4'] as ArenaChallengeMode[]).map((modeKey) => {
+            const isSelected = activeMode === modeKey;
+            const disabledForAudience = isRealtimeEnabled && !isAdmin && !isSelected;
+            return (
+              <button
+                key={modeKey}
+                type="button"
+                className={`btn btn-compact ${isSelected ? 'btn-primary' : ''}`}
+                disabled={disabledForAudience}
+                onClick={() => handleSelectMode(modeKey)}
+              >
+                {CHALLENGE_META[modeKey].buttonLabel}
+              </button>
+            );
+          })}
         </div>
       </section>
 
       <div className="grid-2-weighted">
         <section className="panel">
           <div className="panel-header">
-            <h3 className="panel-title">Bảng chân trị F = A &or; (B &and; C) — chọn đáp án của lớp</h3>
-            <div className="control-row">
-              <button type="button" className="btn btn-compact btn-primary" onClick={handleCheck}>
-                Kiểm tra đáp án
-              </button>
-              {canManageArena && (
+            <h3 className="panel-title">Bảng chân trị F = A &or; (B &and; C), chọn đáp án của lớp</h3>
+            {!isRealtimeEnabled && (
+              <div className="control-row">
+                <button type="button" className="btn btn-compact btn-primary" onClick={handleLocalCheck}>
+                  Kiểm tra đáp án
+                </button>
                 <button
                   type="button"
                   className="btn btn-compact"
-                  onClick={() =>
-                    setPickedIds(
-                      mode === 'pair_b'
-                        ? ['D1', 'D3']
-                        : mode === 'pair_c'
-                          ? ['D2', 'D3']
-                          : ['D1', 'D2', 'D3', 'D5']
-                    )
-                  }
+                  onClick={() => setPickedIds(challengeInfo.officialRows)}
                 >
                   Mở đáp án chuẩn
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           <table className="truth-table">
@@ -348,10 +387,12 @@ export const Stage5ClassArena: React.FC = () => {
             <tbody>
               {table.map((row) => {
                 const isPicked = pickedIds.includes(row.id);
+                const isOfficialRow =
+                  isRealtimeEnabled && isAnswerRevealed && challengeInfo.officialRows.includes(row.id);
                 return (
                   <tr
                     key={row.id}
-                    className={isPicked ? 'is-selected' : ''}
+                    className={isOfficialRow ? 'is-safe' : isPicked ? 'is-selected' : ''}
                     style={{ cursor: 'pointer' }}
                     onClick={() => toggleRow(row.id)}
                   >
@@ -385,25 +426,72 @@ export const Stage5ClassArena: React.FC = () => {
             </tbody>
           </table>
 
-          <div
-            className={`callout ${
-              feedback.kind === 'safe'
-                ? 'is-safe'
-                : feedback.kind === 'warn'
-                  ? 'is-warn'
-                  : feedback.kind === 'danger'
-                    ? 'is-danger'
-                    : 'is-brand'
-            }`}
-            style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-          >
-            {feedback.kind === 'safe' && <CheckCircle size={20} weight="fill" />}
-            {(feedback.kind === 'warn' || feedback.kind === 'danger') && <Warning size={20} weight="fill" />}
-            <span>{feedback.text}</span>
-          </div>
+          {!isRealtimeEnabled ? (
+            <div
+              className={`callout ${
+                localFeedback.kind === 'safe'
+                  ? 'is-safe'
+                  : localFeedback.kind === 'warn'
+                    ? 'is-warn'
+                    : localFeedback.kind === 'danger'
+                      ? 'is-danger'
+                      : 'is-brand'
+              }`}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+            >
+              {localFeedback.kind === 'safe' && <CheckCircle size={20} weight="fill" />}
+              {(localFeedback.kind === 'warn' || localFeedback.kind === 'danger') && (
+                <Warning size={20} weight="fill" />
+              )}
+              <span>{localFeedback.text}</span>
+            </div>
+          ) : isAnswerRevealed ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+              <div
+                className="callout is-safe arena-reveal-box"
+                style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}
+              >
+                <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <CheckCircle size={18} weight="fill" />
+                  <span>{challengeInfo.officialTitle}</span>
+                </strong>
+                <span>{challengeInfo.explanation}</span>
+              </div>
+
+              {lastSubmitted && (
+                <div
+                  className={`callout ${
+                    lastSubmitted.result.kind === 'safe'
+                      ? 'is-safe'
+                      : lastSubmitted.result.kind === 'warn'
+                        ? 'is-warn'
+                        : 'is-danger'
+                  }`}
+                >
+                  <strong>
+                    Bài nộp của {lastSubmitted.studentName} ({lastSubmitted.note || 'Chưa chọn'}):{' '}
+                  </strong>
+                  <span>{lastSubmitted.result.message}</span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="callout is-brand">
+              {lastSubmitted ? (
+                <span>
+                  Đã ghi nhận bài nộp của <strong>{lastSubmitted.studentName}</strong> (
+                  <span className="mono">{lastSubmitted.note || 'Chưa chọn'}</span>). Kết quả đúng hay sai sẽ tự động công bố khi hết giờ 00:00 hoặc khi người điều phối bấm Công bố đáp án.
+                </span>
+              ) : (
+                <span>
+                  Chế độ thi trực tiếp: Hãy tích các dòng đáp án bên trên, nhập tên và nộp bài. Đáp án chuẩn và kết quả bảng xếp hạng sẽ mở đồng loạt khi hết 3 phút!
+                </span>
+              )}
+            </div>
+          )}
         </section>
 
-        <section className="panel" ref={doorScopeRef}>
+        <section className="panel">
           <div className="panel-header">
             <h3 className="panel-title">
               {gateOpen ? <DoorOpen size={20} weight="bold" /> : <LockKey size={20} weight="bold" />}
@@ -496,19 +584,21 @@ export const Stage5ClassArena: React.FC = () => {
                   onChange={(e) => setStudentName(e.target.value)}
                   style={{ flex: '1 1 180px' }}
                 />
-                <button type="submit" className="btn btn-safe" disabled={submitting}>
+                <button type="submit" className="btn btn-safe" disabled={submitting || pickedIds.length === 0}>
                   {submitting ? 'Đang gửi...' : isRealtimeEnabled ? 'Nộp lên màn chiếu' : 'Lưu kết quả'}
                 </button>
               </form>
             ) : (
               <div className="callout is-warn" style={{ marginBottom: 'var(--space-2)' }}>
-                Đấu trường nộp bài đang tạm đóng. Chờ người điều phối bấm &ldquo;Mở Đấu trường 3:00&rdquo; để gửi đáp án của bạn!
+                {isAnswerRevealed
+                  ? 'Đã khóa nộp bài vì đã hết thời gian hoặc đã công bố đáp án.'
+                  : 'Đấu trường nộp bài đang tạm đóng. Chờ người điều phối bấm "Mở Đấu trường 3:00" để gửi đáp án!'}
               </div>
             )}
 
             {submissions.length === 0 ? (
               <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                Chưa có lượt nộp nào. Khi mời lớp trả lời xong, tên và đáp án sẽ hiện ngay tại đây.
+                Chưa có lượt nộp nào. Khi lớp gửi đáp án, tên thí sinh sẽ hiển thị ngay tại đây.
               </p>
             ) : (
               <table className="truth-table">
@@ -521,16 +611,33 @@ export const Stage5ClassArena: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {submissions.map((item) => (
-                    <tr key={item.id} className={item.passed ? 'is-safe' : ''}>
-                      <td>
-                        <strong>{item.studentName}</strong>
-                      </td>
-                      <td>{item.challengeTitle}</td>
-                      <td className="mono">{item.note || 'Chưa chọn'}</td>
-                      <td className="mono">{item.elapsedSeconds}s</td>
-                    </tr>
-                  ))}
+                  {submissions.map((item) => {
+                    const rank = rankById.get(item.id);
+                    const rowClass = isAnswerRevealed
+                      ? item.passed
+                        ? 'is-safe'
+                        : 'is-danger'
+                      : undefined;
+                    return (
+                      <tr key={item.id} className={rowClass}>
+                        <td>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <strong>{item.studentName}</strong>
+                            {rank && (
+                              <span className="status-pill is-safe">
+                                <Medal size={13} weight="fill" /> Top {rank}
+                              </span>
+                            )}
+                          </span>
+                        </td>
+                        <td>{item.challengeTitle}</td>
+                        <td className="mono">
+                          {isAnswerRevealed ? item.note || 'Chưa chọn' : 'Đã ẩn (chờ công bố)'}
+                        </td>
+                        <td className="mono">{item.elapsedSeconds}s</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             )}

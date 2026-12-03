@@ -9,7 +9,7 @@
         ".read": true,
         ".write": "auth != null",
         "$submissionId": {
-          ".write": "!data.exists() && root.child('session/control/arenaOpen').val() === true",
+          ".write": "!data.exists() && root.child('session/control/arenaOpen').val() === true && (root.child('session/control/arenaEndsAt').val() == null || now <= root.child('session/control/arenaEndsAt').val() + 3000)",
           ".validate": "newData.hasChildren(['studentName', 'challengeTitle', 'elapsedSeconds', 'passed', 'note', 'createdAt']) && newData.child('studentName').isString() && newData.child('studentName').val().length >= 1 && newData.child('studentName').val().length <= 50 && newData.child('elapsedSeconds').isNumber() && newData.child('passed').isBoolean()"
         }
       }
