@@ -35,7 +35,7 @@ Trước khi bắt đầu sửa code, **AI Agent bắt buộc phải kiểm tra 
    - `src/engine/types.ts`, `src/engine/mcdcEngine.ts`, `src/engine/scenarios.ts`, `src/engine/mcdcEngine.test.ts` *(đã khớp 100% đáp án bộ Slide LaTeX và pass 7/7 unit test)*.
    - `src/state/labStore.tsx`, `src/state/syncAdapter.ts`, `src/state/firebaseSyncAdapter.ts`, `src/state/controlLogic.ts`, `src/state/controlLogic.test.ts`.
 4. **Component dùng chung nhiều phần:**
-   - `src/components/TopNav.tsx`, `src/components/AdminControlBar.tsx`, `src/components/AdminLoginModal.tsx`, `src/components/QrShareModal.tsx`, `src/components/LockedStageNotice.tsx`, `src/components/AebTrackCanvas.tsx`, `src/components/LogicCircuitSvg.tsx`, `src/components/BooleanCube3D.tsx`.
+   - `src/components/TopNav.tsx`, `src/components/AdminControlBar.tsx`, `src/components/AdminLoginModal.tsx`, `src/components/QrShareModal.tsx`, `src/components/LockedStageNotice.tsx`, `src/components/ArenaLeaderboardModal.tsx`, `src/components/AebTrackCanvas.tsx`, `src/components/LogicCircuitSvg.tsx`, `src/components/BooleanCube3D.tsx`.
    - *Lưu ý:* Nếu bạn muốn chỉnh sửa sâu một hình vẽ/mô phỏng chỉ cho riêng phần của mình mà không ảnh hưởng phần người khác (ví dụ Tùng và Lộc đang dùng chung `AebTrackCanvas`, Toàn và Lộc đang dùng chung `BooleanCube3D`), hãy **tạo bản sao riêng đặt trong `src/stages/stageX/`** rồi sửa trên bản sao đó, tuyệt đối không sửa trực tiếp file trong `src/components/`!
 
 ---

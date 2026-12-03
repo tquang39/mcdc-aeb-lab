@@ -394,6 +394,12 @@
   gap: var(--space-4);
 }
 
+.modal-dialog-wide {
+  max-width: 760px;
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
 .toast-banner {
   position: fixed;
   right: var(--space-4);

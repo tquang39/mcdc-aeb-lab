@@ -1,6 +1,6 @@
 import { evaluateTestSuite, generateTruthTable } from '../engine/mcdcEngine';
 import { GATE_SCENARIO } from '../engine/scenarios';
-import type { RowId } from '../engine/types';
+import type { ArenaSubmission, RowId } from '../engine/types';
 
 export type StageId = 1 | 2 | 3 | 4 | 5 | 6;
 export type ArenaChallengeMode = 'pair_b' | 'pair_c' | 'min_4';
@@ -258,4 +258,27 @@ export function evaluateArenaAnswer(
     kind: 'danger',
     message: `Mới đạt ${report.mcdcPercent}% MC/DC (${report.coveredVarsCount}/3 biến có cặp độc lập). Cần phủ đủ cả A, B và C.`
   };
+}
+
+export interface RankedArenaEntry {
+  submission: ArenaSubmission;
+  rank: number | null;
+}
+
+export function sortArenaLeaderboard(submissions: ArenaSubmission[]): RankedArenaEntry[] {
+  const sorted = [...submissions].sort((a, b) => {
+    if (a.passed !== b.passed) {
+      return a.passed ? -1 : 1;
+    }
+    if (a.elapsedSeconds !== b.elapsedSeconds) {
+      return a.elapsedSeconds - b.elapsedSeconds;
+    }
+    return a.id.localeCompare(b.id);
+  });
+
+  let nextRank = 1;
+  return sorted.map((submission) => ({
+    submission,
+    rank: submission.passed ? nextRank++ : null
+  }));
 }

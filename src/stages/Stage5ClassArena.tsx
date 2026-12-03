@@ -15,10 +15,16 @@ import {
   EyeSlash,
   Medal
 } from '@phosphor-icons/react';
+import { ArenaLeaderboardModal } from '../components/ArenaLeaderboardModal';
 import { generateTruthTable } from '../engine/mcdcEngine';
 import { GATE_SCENARIO } from '../engine/scenarios';
 import type { Bit, RowId } from '../engine/types';
-import { evaluateArenaAnswer, type ArenaChallengeMode, type ArenaEvalResult } from '../state/controlLogic';
+import {
+  evaluateArenaAnswer,
+  sortArenaLeaderboard,
+  type ArenaChallengeMode,
+  type ArenaEvalResult
+} from '../state/controlLogic';
 import { useLabStore } from '../state/labStore';
 
 gsap.registerPlugin(useGSAP);
@@ -87,10 +93,11 @@ export const Stage5ClassArena: React.FC = () => {
   const [localSecondsLeft, setLocalSecondsLeft] = useState(180);
   const [localTimerRunning, setLocalTimerRunning] = useState(false);
 
-  // Realtime synced clock tick
+  // Realtime synced clock tick & auto-open leaderboard modal on reveal
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [studentName, setStudentName] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
 
   const activeMode: ArenaChallengeMode = isRealtimeEnabled ? controlState.arenaMode : localMode;
   const table = useMemo(() => generateTruthTable(GATE_SCENARIO), []);
@@ -100,6 +107,7 @@ export const Stage5ClassArena: React.FC = () => {
     if (!isRealtimeEnabled) return;
     setPickedIds([]);
     setLastSubmitted(null);
+    setLeaderboardOpen(false);
   }, [isRealtimeEnabled, controlState.arenaMode, controlState.arenaEndsAt]);
 
   useEffect(() => {
@@ -132,17 +140,21 @@ export const Stage5ClassArena: React.FC = () => {
   const canSubmit = !isRealtimeEnabled || isSubmissionOpen;
   const canManageArena = !isRealtimeEnabled || isAdmin;
 
-  // Compute Top 1..3 ranks among correct submissions sorted by fastest elapsedSeconds
-  const rankById = useMemo(() => {
-    const map = new Map<string, number>();
-    if (!isAnswerRevealed) return map;
-    const winners = [...submissions]
-      .filter((s) => s.passed)
-      .sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
-    winners.slice(0, 3).forEach((item, idx) => {
-      map.set(item.id, idx + 1);
-    });
-    return map;
+  const prevRevealedRef = useRef<boolean>(isAnswerRevealed);
+  useEffect(() => {
+    if (isRealtimeEnabled && isAnswerRevealed && !prevRevealedRef.current) {
+      setLeaderboardOpen(true);
+    } else if (!isAnswerRevealed && prevRevealedRef.current) {
+      setLeaderboardOpen(false);
+    }
+    prevRevealedRef.current = isAnswerRevealed;
+  }, [isRealtimeEnabled, isAnswerRevealed]);
+
+  const rankedEntries = useMemo(() => {
+    if (isAnswerRevealed) {
+      return sortArenaLeaderboard(submissions);
+    }
+    return submissions.map((submission) => ({ submission, rank: null as number | null }));
   }, [submissions, isAnswerRevealed]);
 
   useGSAP(
@@ -567,11 +579,23 @@ export const Stage5ClassArena: React.FC = () => {
                   {isRealtimeEnabled ? 'Bảng xếp hạng lớp học trực tiếp' : 'Ghi nhận bạn trả lời nhanh dưới lớp'}
                 </span>
               </span>
-              {submissions.length > 0 && canManageArena && (
-                <button type="button" className="btn btn-compact" onClick={() => void clearSubmissions()}>
-                  Xóa danh sách
-                </button>
-              )}
+              <div className="control-row">
+                {isAnswerRevealed && submissions.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-compact btn-primary"
+                    onClick={() => setLeaderboardOpen(true)}
+                  >
+                    <Trophy size={15} weight="fill" />
+                    <span>Xem Bảng xếp hạng</span>
+                  </button>
+                )}
+                {submissions.length > 0 && canManageArena && (
+                  <button type="button" className="btn btn-compact" onClick={() => void clearSubmissions()}>
+                    Xóa danh sách
+                  </button>
+                )}
+              </div>
             </div>
 
             {canSubmit ? (
@@ -611,8 +635,7 @@ export const Stage5ClassArena: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {submissions.map((item) => {
-                    const rank = rankById.get(item.id);
+                  {rankedEntries.map(({ submission: item, rank }) => {
                     const rowClass = isAnswerRevealed
                       ? item.passed
                         ? 'is-safe'
@@ -623,9 +646,9 @@ export const Stage5ClassArena: React.FC = () => {
                         <td>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                             <strong>{item.studentName}</strong>
-                            {rank && (
+                            {rank && rank <= 3 && (
                               <span className="status-pill is-safe">
-                                <Medal size={13} weight="fill" /> Top {rank}
+                                <Medal size={13} weight="fill" /> Hạng {rank}
                               </span>
                             )}
                           </span>
@@ -644,6 +667,14 @@ export const Stage5ClassArena: React.FC = () => {
           </div>
         </section>
       </div>
+
+      <ArenaLeaderboardModal
+        open={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
+        submissions={submissions}
+        officialTitle={challengeInfo.officialTitle}
+        officialExplanation={challengeInfo.explanation}
+      />
     </div>
   );
 };
