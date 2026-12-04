@@ -15,6 +15,13 @@ export const Stage2LogicCircuit: React.FC = () => {
   const actualF: Bit = (effectiveA === 1 && effectiveB === 1) || C === 1 ? 1 : 0;
   const faultHidden = cutWire !== 'none' && expectedF === actualF;
 
+  const activeQuickDemo: 'dc_blindspot' | 'catch_a' | null =
+    A === 1 && B === 1 && C === 1 && cutWire === 'A'
+      ? 'dc_blindspot'
+      : A === 1 && B === 1 && C === 0 && cutWire === 'A'
+        ? 'catch_a'
+        : null;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
       <div className="grid-2-weighted">
@@ -138,7 +145,8 @@ export const Stage2LogicCircuit: React.FC = () => {
             <div className="control-row">
               <button
                 type="button"
-                className="btn btn-compact"
+                className={`btn btn-compact ${activeQuickDemo === 'dc_blindspot' ? 'btn-primary' : ''}`}
+                aria-pressed={activeQuickDemo === 'dc_blindspot'}
                 onClick={() => {
                   setA(1);
                   setB(1);
@@ -150,7 +158,8 @@ export const Stage2LogicCircuit: React.FC = () => {
               </button>
               <button
                 type="button"
-                className="btn btn-compact btn-primary"
+                className={`btn btn-compact ${activeQuickDemo === 'catch_a' ? 'btn-primary' : ''}`}
+                aria-pressed={activeQuickDemo === 'catch_a'}
                 onClick={() => {
                   setA(1);
                   setB(1);
