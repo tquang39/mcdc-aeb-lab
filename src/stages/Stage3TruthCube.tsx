@@ -137,7 +137,7 @@ export const Stage3TruthCube: React.FC = () => {
             </span>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
+          <div className="table-scroll">
             <table className="truth-table">
               <thead>
                 <tr>

@@ -353,7 +353,7 @@ export const Stage5ClassArena: React.FC = () => {
               <button
                 key={modeKey}
                 type="button"
-                className={`btn btn-compact ${isSelected ? 'btn-primary' : ''}`}
+                className={`btn btn-compact btn-wrap ${isSelected ? 'btn-primary' : ''}`}
                 disabled={disabledForAudience}
                 onClick={() => handleSelectMode(modeKey)}
               >
@@ -384,59 +384,69 @@ export const Stage5ClassArena: React.FC = () => {
             )}
           </div>
 
-          <table className="truth-table">
-            <thead>
-              <tr>
-                <th>Chọn</th>
-                <th>Dòng</th>
-                <th>A (Thẻ từ)</th>
-                <th>B (Khuôn mặt)</th>
-                <th>C (PIN)</th>
-                <th>B&and;C</th>
-                <th>F (Cổng)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {table.map((row) => {
-                const isPicked = pickedIds.includes(row.id);
-                const isOfficialRow =
-                  isRealtimeEnabled && isAnswerRevealed && challengeInfo.officialRows.includes(row.id);
-                return (
-                  <tr
-                    key={row.id}
-                    className={isOfficialRow ? 'is-safe' : isPicked ? 'is-selected' : ''}
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => toggleRow(row.id)}
-                  >
-                    <td>
-                      <input
-                        type="checkbox"
-                        checked={isPicked}
-                        onChange={() => {}}
-                        aria-label={`Chọn ${row.id}`}
-                      />
-                    </td>
-                    <td className="mono">
-                      <strong>{row.id}</strong>
-                    </td>
-                    <td>
-                      <span className={`bit-cell ${row.A === 1 ? 'is-one' : 'is-zero'}`}>{row.A}</span>
-                    </td>
-                    <td>
-                      <span className={`bit-cell ${row.B === 1 ? 'is-one' : 'is-zero'}`}>{row.B}</span>
-                    </td>
-                    <td>
-                      <span className={`bit-cell ${row.C === 1 ? 'is-one' : 'is-zero'}`}>{row.C}</span>
-                    </td>
-                    <td className="mono">{row.subExpr}</td>
-                    <td>
-                      <span className={`bit-cell ${row.F === 1 ? 'is-one' : 'is-danger'}`}>{row.F}</span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table className="truth-table">
+              <thead>
+                <tr>
+                  <th className="is-center">Chọn</th>
+                  <th>Dòng</th>
+                  <th className="is-center">
+                    A <span className="th-sub">(Thẻ từ)</span>
+                  </th>
+                  <th className="is-center">
+                    B <span className="th-sub">(Khuôn mặt)</span>
+                  </th>
+                  <th className="is-center">
+                    C <span className="th-sub">(PIN)</span>
+                  </th>
+                  <th className="is-center">B&and;C</th>
+                  <th className="is-center">
+                    F <span className="th-sub">(Cổng)</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {table.map((row) => {
+                  const isPicked = pickedIds.includes(row.id);
+                  const isOfficialRow =
+                    isRealtimeEnabled && isAnswerRevealed && challengeInfo.officialRows.includes(row.id);
+                  return (
+                    <tr
+                      key={row.id}
+                      className={isOfficialRow ? 'is-safe' : isPicked ? 'is-selected' : ''}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => toggleRow(row.id)}
+                    >
+                      <td className="is-center">
+                        <input
+                          type="checkbox"
+                          checked={isPicked}
+                          onChange={() => {}}
+                          aria-label={`Chọn ${row.id}`}
+                        />
+                      </td>
+                      <td className="mono">
+                        <strong>{row.id}</strong>
+                      </td>
+                      <td className="is-center">
+                        <span className={`bit-cell ${row.A === 1 ? 'is-one' : 'is-zero'}`}>{row.A}</span>
+                      </td>
+                      <td className="is-center">
+                        <span className={`bit-cell ${row.B === 1 ? 'is-one' : 'is-zero'}`}>{row.B}</span>
+                      </td>
+                      <td className="is-center">
+                        <span className={`bit-cell ${row.C === 1 ? 'is-one' : 'is-zero'}`}>{row.C}</span>
+                      </td>
+                      <td className="mono is-center">{row.subExpr}</td>
+                      <td className="is-center">
+                        <span className={`bit-cell ${row.F === 1 ? 'is-one' : 'is-danger'}`}>{row.F}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
           {!isRealtimeEnabled ? (
             <div
@@ -625,44 +635,46 @@ export const Stage5ClassArena: React.FC = () => {
                 Chưa có lượt nộp nào. Khi lớp gửi đáp án, tên thí sinh sẽ hiển thị ngay tại đây.
               </p>
             ) : (
-              <table className="truth-table">
-                <thead>
-                  <tr>
-                    <th>Sinh viên</th>
-                    <th>Thử thách</th>
-                    <th>Đáp án</th>
-                    <th>Thời gian</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rankedEntries.map(({ submission: item, rank }) => {
-                    const rowClass = isAnswerRevealed
-                      ? item.passed
-                        ? 'is-safe'
-                        : 'is-danger'
-                      : undefined;
-                    return (
-                      <tr key={item.id} className={rowClass}>
-                        <td>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                            <strong>{item.studentName}</strong>
-                            {rank && rank <= 3 && (
-                              <span className="status-pill is-safe">
-                                <Medal size={13} weight="fill" /> Hạng {rank}
-                              </span>
-                            )}
-                          </span>
-                        </td>
-                        <td>{item.challengeTitle}</td>
-                        <td className="mono">
-                          {isAnswerRevealed ? item.note || 'Chưa chọn' : 'Đã ẩn (chờ công bố)'}
-                        </td>
-                        <td className="mono">{item.elapsedSeconds}s</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="table-scroll">
+                <table className="truth-table">
+                  <thead>
+                    <tr>
+                      <th>Sinh viên</th>
+                      <th>Thử thách</th>
+                      <th>Đáp án</th>
+                      <th>Thời gian</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rankedEntries.map(({ submission: item, rank }) => {
+                      const rowClass = isAnswerRevealed
+                        ? item.passed
+                          ? 'is-safe'
+                          : 'is-danger'
+                        : undefined;
+                      return (
+                        <tr key={item.id} className={rowClass}>
+                          <td>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                              <strong>{item.studentName}</strong>
+                              {rank && rank <= 3 && (
+                                <span className="status-pill is-safe">
+                                  <Medal size={13} weight="fill" /> Hạng {rank}
+                                </span>
+                              )}
+                            </span>
+                          </td>
+                          <td>{item.challengeTitle}</td>
+                          <td className="mono">
+                            {isAnswerRevealed ? item.note || 'Chưa chọn' : 'Đã ẩn (chờ công bố)'}
+                          </td>
+                          <td className="mono">{item.elapsedSeconds}s</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         </section>

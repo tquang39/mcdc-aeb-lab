@@ -199,36 +199,38 @@ export const Stage6LimitsBoundary: React.FC = () => {
             </span>
           </div>
 
-          <table className="truth-table">
-            <thead>
-              <tr>
-                <th>DAL</th>
-                <th>Hậu quả khi lỗi</th>
-                <th>Độ phủ (DO-178C)</th>
-                <th>Tương đương ở ô tô</th>
-              </tr>
-            </thead>
-            <tbody>
-              {DAL_ROWS.map((r) => {
-                const rowClass =
-                  isApproved && r.dal === 'A'
-                    ? 'is-safe'
-                    : !isApproved && r.dal === 'B'
-                      ? 'is-warn'
-                      : undefined;
-                return (
-                  <tr key={r.dal} className={rowClass}>
-                    <td className="mono">
-                      <strong>{r.dal}</strong>
-                    </td>
-                    <td>{r.impact}</td>
-                    <td>{r.coverage}</td>
-                    <td className="mono">{r.asil}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table className="truth-table">
+              <thead>
+                <tr>
+                  <th>DAL</th>
+                  <th>Hậu quả khi lỗi</th>
+                  <th>Độ phủ (DO-178C)</th>
+                  <th>Tương đương ở ô tô</th>
+                </tr>
+              </thead>
+              <tbody>
+                {DAL_ROWS.map((r) => {
+                  const rowClass =
+                    isApproved && r.dal === 'A'
+                      ? 'is-safe'
+                      : !isApproved && r.dal === 'B'
+                        ? 'is-warn'
+                        : undefined;
+                  return (
+                    <tr key={r.dal} className={rowClass}>
+                      <td className="mono">
+                        <strong>{r.dal}</strong>
+                      </td>
+                      <td>{r.impact}</td>
+                      <td>{r.coverage}</td>
+                      <td className="mono">{r.asil}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
       </div>
 

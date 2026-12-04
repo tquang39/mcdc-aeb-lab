@@ -253,55 +253,57 @@ export const Stage1AebIntro: React.FC = () => {
             />
           </div>
 
-          <table className="truth-table">
-            <thead>
-              <tr>
-                <th>(X, Y)</th>
-                <th>Điều kiện vận tốc</th>
-                <th>Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className={trapX === 0 && trapY === 0 ? 'is-selected' : ''}>
-                <td className="mono">(0, 0)</td>
-                <td>v &le; 30 km/h (vd: 20 km/h)</td>
-                <td>
-                  <span className="status-pill is-safe">
-                    <CheckCircle size={14} weight="fill" /> Khả thi
-                  </span>
-                </td>
-              </tr>
-              <tr className={trapX === 0 && trapY === 1 ? 'is-selected' : ''}>
-                <td className="mono">(0, 1)</td>
-                <td>30 &lt; v &le; 60 km/h (vd: 45 km/h)</td>
-                <td>
-                  <span className="status-pill is-safe">
-                    <CheckCircle size={14} weight="fill" /> Khả thi
-                  </span>
-                </td>
-              </tr>
-              <tr className={trapX === 1 && trapY === 1 ? 'is-selected' : ''}>
-                <td className="mono">(1, 1)</td>
-                <td>v &gt; 60 km/h (vd: 70 km/h)</td>
-                <td>
-                  <span className="status-pill is-safe">
-                    <CheckCircle size={14} weight="fill" /> Khả thi
-                  </span>
-                </td>
-              </tr>
-              <tr className="is-danger">
-                <td className="mono">
-                  <strong>(1, 0)</strong>
-                </td>
-                <td>v &gt; 60 nhưng v &le; 30?</td>
-                <td>
-                  <span className="status-pill is-danger">
-                    <Warning size={14} weight="fill" /> Bất khả thi (tổ hợp ma)
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table className="truth-table">
+              <thead>
+                <tr>
+                  <th>(X, Y)</th>
+                  <th>Điều kiện vận tốc</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className={trapX === 0 && trapY === 0 ? 'is-selected' : ''}>
+                  <td className="mono">(0, 0)</td>
+                  <td>v &le; 30 km/h (vd: 20 km/h)</td>
+                  <td>
+                    <span className="status-pill is-safe">
+                      <CheckCircle size={14} weight="fill" /> Khả thi
+                    </span>
+                  </td>
+                </tr>
+                <tr className={trapX === 0 && trapY === 1 ? 'is-selected' : ''}>
+                  <td className="mono">(0, 1)</td>
+                  <td>30 &lt; v &le; 60 km/h (vd: 45 km/h)</td>
+                  <td>
+                    <span className="status-pill is-safe">
+                      <CheckCircle size={14} weight="fill" /> Khả thi
+                    </span>
+                  </td>
+                </tr>
+                <tr className={trapX === 1 && trapY === 1 ? 'is-selected' : ''}>
+                  <td className="mono">(1, 1)</td>
+                  <td>v &gt; 60 km/h (vd: 70 km/h)</td>
+                  <td>
+                    <span className="status-pill is-safe">
+                      <CheckCircle size={14} weight="fill" /> Khả thi
+                    </span>
+                  </td>
+                </tr>
+                <tr className="is-danger">
+                  <td className="mono">
+                    <strong>(1, 0)</strong>
+                  </td>
+                  <td>v &gt; 60 nhưng v &le; 30?</td>
+                  <td>
+                    <span className="status-pill is-danger">
+                      <Warning size={14} weight="fill" /> Bất khả thi (tổ hợp ma)
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
       </div>
     </div>

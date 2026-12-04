@@ -130,46 +130,48 @@ export const Stage4MutationHunt: React.FC = () => {
             </span>
           </div>
 
-          <table className="truth-table">
-            <thead>
-              <tr>
-                <th>Dòng</th>
-                <th>(A, B, C)</th>
-                <th>F chuẩn</th>
-                <th>F&apos; lỗi</th>
-                <th>Kết quả chạy test</th>
-              </tr>
-            </thead>
-            <tbody>
-              {mutationReport.results.map(({ row, expected, actual, mismatch }) => (
-                <tr key={row.id} className={mismatch ? 'is-danger' : ''}>
-                  <td className="mono">
-                    <strong>{row.id}</strong>
-                  </td>
-                  <td className="mono">
-                    ({row.A}, {row.B}, {row.C})
-                  </td>
-                  <td>
-                    <span className={`bit-cell ${expected === 1 ? 'is-one' : 'is-zero'}`}>{expected}</span>
-                  </td>
-                  <td>
-                    <span className={`bit-cell ${mismatch ? 'is-danger' : actual === 1 ? 'is-one' : 'is-zero'}`}>
-                      {actual}
-                    </span>
-                  </td>
-                  <td>
-                    {mismatch ? (
-                      <span className="status-pill is-safe">
-                        <CheckCircle size={14} weight="fill" /> Phát hiện lỗi!
-                      </span>
-                    ) : (
-                      <span className="status-pill">PASS (không thấy khác biệt)</span>
-                    )}
-                  </td>
+          <div className="table-scroll">
+            <table className="truth-table">
+              <thead>
+                <tr>
+                  <th>Dòng</th>
+                  <th>(A, B, C)</th>
+                  <th>F chuẩn</th>
+                  <th>F&apos; lỗi</th>
+                  <th>Kết quả chạy test</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {mutationReport.results.map(({ row, expected, actual, mismatch }) => (
+                  <tr key={row.id} className={mismatch ? 'is-danger' : ''}>
+                    <td className="mono">
+                      <strong>{row.id}</strong>
+                    </td>
+                    <td className="mono">
+                      ({row.A}, {row.B}, {row.C})
+                    </td>
+                    <td>
+                      <span className={`bit-cell ${expected === 1 ? 'is-one' : 'is-zero'}`}>{expected}</span>
+                    </td>
+                    <td>
+                      <span className={`bit-cell ${mismatch ? 'is-danger' : actual === 1 ? 'is-one' : 'is-zero'}`}>
+                        {actual}
+                      </span>
+                    </td>
+                    <td>
+                      {mismatch ? (
+                        <span className="status-pill is-safe">
+                          <CheckCircle size={14} weight="fill" /> Phát hiện lỗi!
+                        </span>
+                      ) : (
+                        <span className="status-pill">PASS (không thấy khác biệt)</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           <div className={`callout ${mutationReport.detected ? 'is-safe' : 'is-danger'}`}>
             {mutationReport.detected ? (

@@ -128,7 +128,7 @@ export const ArenaLeaderboardModal: React.FC<ArenaLeaderboardModalProps> = ({
         )}
 
         {rankedList.length > 0 && (
-          <div style={{ overflowX: 'auto' }}>
+          <div className="table-scroll">
             <table className="truth-table">
               <thead>
                 <tr>
