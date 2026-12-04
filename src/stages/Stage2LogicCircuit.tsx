@@ -141,7 +141,7 @@ export const Stage2LogicCircuit: React.FC = () => {
           </div>
 
           <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 'var(--space-3)' }}>
-            <div style={{ fontWeight: 700, marginBottom: 'var(--space-2)' }}>Kịch bản chứng minh nhanh trên lớp:</div>
+            <div style={{ fontWeight: 700, marginBottom: 'var(--space-2)' }}>Bộ test nhanh:</div>
             <div className="control-row">
               <button
                 type="button"
@@ -191,23 +191,6 @@ export const Stage2LogicCircuit: React.FC = () => {
           </div>
         </section>
       </div>
-
-      <section className="panel">
-        <div className="panel-header">
-          <h3 className="panel-title">Hệ thống phân cấp tiêu chí bao phủ logic (Ammann &amp; Offutt, 2016)</h3>
-        </div>
-        <div className="grid-3">
-          <div className="callout">
-            <strong>DC &sub; C/DC (tối thiểu 2 ca):</strong> Chỉ cần <span className="mono">F</span> và từng biến nhận cả 0 và 1. Không chống được che lấp.
-          </div>
-          <div className="callout is-brand">
-            <strong>Unique-Cause MC/DC (N+1 ca):</strong> Khi chứng minh biến X độc lập, chỉ X đổi bit, mọi biến còn lại giữ nguyên và F đảo chiều.
-          </div>
-          <div className="callout">
-            <strong>MCC (vét cạn 2^N ca):</strong> Thử toàn bộ tổ hợp. An toàn tuyệt đối nhưng bùng nổ hàm mũ khi N lớn.
-          </div>
-        </div>
-      </section>
     </div>
   );
 };
