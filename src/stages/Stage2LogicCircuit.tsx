@@ -32,7 +32,7 @@ export const Stage2LogicCircuit: React.FC = () => {
           <LogicCircuitSvg A={A} B={B} C={C} cutWire={cutWire} />
 
           <div className="callout is-brand" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <div style={{ fontWeight: 700 }}>Soi X-quang câu lệnh điều kiện trong code ECU:</div>
+            <div style={{ fontWeight: 700 }}>Câu lệnh điều kiện:</div>
             <div className="mono" style={{ fontSize: '0.92rem', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
               <span>if ((</span>
               <span className={`status-pill ${effectiveA === 1 ? 'is-brand' : ''}`}>
