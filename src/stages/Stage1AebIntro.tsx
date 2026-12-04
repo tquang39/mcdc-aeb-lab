@@ -28,6 +28,17 @@ export const Stage1AebIntro: React.FC = () => {
   const C: Bit = pedal ? 1 : 0;
   const F = AEB_SCENARIO.evalF({ A, B, C });
 
+  const activePreset: 'D6' | 'D4' | 'D2' | 'D1' | null =
+    A === 1 && B === 1 && C === 0
+      ? 'D6'
+      : A === 1 && B === 0 && C === 0
+        ? 'D4'
+        : A === 0 && B === 1 && C === 0
+          ? 'D2'
+          : A === 0 && B === 0 && C === 1
+            ? 'D1'
+            : null;
+
   const mccCases = Math.pow(2, condN);
   const mcdcCases = condN + 1;
 
@@ -58,7 +69,8 @@ export const Stage1AebIntro: React.FC = () => {
           <div className="control-row">
             <button
               type="button"
-              className="btn btn-compact"
+              className={`btn btn-compact ${activePreset === 'D6' ? 'btn-primary' : ''}`}
+              aria-pressed={activePreset === 'D6'}
               onClick={() => {
                 setDistance(6);
                 setSpeed(50);
@@ -69,7 +81,8 @@ export const Stage1AebIntro: React.FC = () => {
             </button>
             <button
               type="button"
-              className="btn btn-compact"
+              className={`btn btn-compact ${activePreset === 'D4' ? 'btn-primary' : ''}`}
+              aria-pressed={activePreset === 'D4'}
               onClick={() => {
                 setDistance(3);
                 setSpeed(10);
@@ -80,7 +93,8 @@ export const Stage1AebIntro: React.FC = () => {
             </button>
             <button
               type="button"
-              className="btn btn-compact"
+              className={`btn btn-compact ${activePreset === 'D2' ? 'btn-primary' : ''}`}
+              aria-pressed={activePreset === 'D2'}
               onClick={() => {
                 setDistance(22);
                 setSpeed(60);
@@ -91,7 +105,8 @@ export const Stage1AebIntro: React.FC = () => {
             </button>
             <button
               type="button"
-              className="btn btn-compact"
+              className={`btn btn-compact ${activePreset === 'D1' ? 'btn-primary' : ''}`}
+              aria-pressed={activePreset === 'D1'}
               onClick={() => {
                 setDistance(24);
                 setSpeed(20);
